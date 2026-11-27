@@ -1,0 +1,12 @@
+{
+  "appId": "com.smartstore.app",
+  "appName": "Smart Store",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

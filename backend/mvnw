@@ -1,0 +1,9 @@
+#!/bin/sh
+if command -v mvn >/dev/null 2>&1; then
+    exec mvn "$@"
+elif [ -f "/c/Program Files/apache-maven-3.9.11/bin/mvn" ]; then
+    exec "/c/Program Files/apache-maven-3.9.11/bin/mvn" "$@"
+else
+    echo "[ERROR] Maven not found on PATH" >&2
+    exit 1
+fi

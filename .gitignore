@@ -1,0 +1,31 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Compiled output
+target/
+dist/
+build/
+
+# Dependency directories
+node_modules/
+
+# IDE files
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+
+# Logs
+*.log
+
+# Temporary test files & screenshots
+*.png
+*.apk
+scratch/
+__pycache__/
+.impeccable/
+test_*.py

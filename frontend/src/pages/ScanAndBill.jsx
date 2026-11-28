@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import Tesseract from 'tesseract.js';
 import api from '../services/api';
 import AuthImage from '../components/AuthImage';
-import VoiceProductFinder from '../components/VoiceProductFinder';
 import {
   CLIP_MODEL_NAME,
   loadClipModel,
@@ -40,7 +39,6 @@ export default function ScanAndBill() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const [activeFallbackTab, setActiveFallbackTab] = useState('search'); // 'search' | 'voice'
 
   // Cart State
   const [cart, setCart] = useState([]);
@@ -728,39 +726,20 @@ export default function ScanAndBill() {
             )}
           </div>
 
-          {/* Secondary Actions Below Scanner: Search by name & Voice search */}
+          {/* Secondary Actions Below Scanner: Search by name */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveFallbackTab('search');
-                    setShowFallbacks(true);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                    showFallbacks && activeFallbackTab === 'search'
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200'
-                  }`}
-                >
-                  🔍 Search by name
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveFallbackTab('voice');
-                    setShowFallbacks(true);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                    showFallbacks && activeFallbackTab === 'voice'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-slate-50 text-slate-700 border-slate-200'
-                  }`}
-                >
-                  🎙️ Voice search
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowFallbacks(!showFallbacks)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                  showFallbacks
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                🔍 Search by name
+              </button>
               {showFallbacks && (
                 <button
                   type="button"
@@ -772,7 +751,7 @@ export default function ScanAndBill() {
               )}
             </div>
 
-            {showFallbacks && activeFallbackTab === 'search' && (
+            {showFallbacks && (
               <div className="space-y-2.5">
                 <form onSubmit={handleManualSearch} className="flex gap-2">
                   <input
@@ -827,9 +806,6 @@ export default function ScanAndBill() {
               </div>
             )}
 
-            {showFallbacks && activeFallbackTab === 'voice' && (
-              <VoiceProductFinder onAddToBill={addToCart} />
-            )}
           </div>
         </div>
 

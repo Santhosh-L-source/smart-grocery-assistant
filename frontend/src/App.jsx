@@ -7,7 +7,6 @@ import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
-import Scanner from './pages/Scanner';
 import ScanAndBill from './pages/ScanAndBill';
 import Billing from './pages/Billing';
 import VoiceAssistant from './pages/VoiceAssistant';
@@ -35,7 +34,7 @@ export default function App() {
             <Route index element={<HomeRoute />} />
             <Route path="scan" element={<ScanAndBill />} />
             <Route path="billing" element={<Billing />} />
-            <Route path="scanner" element={<Scanner />} />
+
             <Route path="products" element={<Products />} />
 
             {/* Admin-Only Routes */}

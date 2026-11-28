@@ -1,14 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Html5Qrcode } from 'html5-qrcode';
 import api from '../services/api';
 import AuthImage from '../components/AuthImage';
-import { BackgroundNoiseReducer } from '../utils/audioFilter';
-
-const LANGUAGES = [
-  { code: 'en-IN', label: 'English (India)' },
-  { code: 'ta-IN', label: 'தமிழ் (Tamil)' },
-];
 
 export default function Billing() {
   const [cart, setCart] = useState([]);
@@ -21,20 +14,6 @@ export default function Billing() {
   const [error, setError] = useState('');
   const [notification, setNotification] = useState('');
 
-  // Barcode / Scanner state
-  const [barcodeInput, setBarcodeInput] = useState('');
-  const [cameraScanning, setCameraScanning] = useState(false);
-  const scannerRef = useRef(null);
-
-  // Voice state
-  const [voiceListening, setVoiceListening] = useState(false);
-  const [voiceTranscript, setVoiceTranscript] = useState('');
-  const [voiceLanguage, setVoiceLanguage] = useState('en-IN');
-  const [voiceProcessing, setVoiceProcessing] = useState(false);
-  const [voiceMatches, setVoiceMatches] = useState(null);
-  const recognitionRef = useRef(null);
-  const noiseReducerRef = useRef(new BackgroundNoiseReducer());
-
   const location = useLocation();
   const searchTimeout = useRef(null);
 
@@ -44,10 +23,6 @@ export default function Billing() {
       addToCart(location.state.addProduct, qty);
       window.history.replaceState({}, document.title);
     }
-    return () => {
-      stopCameraScanner();
-      stopVoiceListening();
-    };
   }, [location.state]);
 
   // Product text search debounce
@@ -93,7 +68,7 @@ export default function Billing() {
     });
     setSearch('');
     setSearchResults([]);
-    showNotification(`✓ Added ${addQuantity} x ${product.name} to cart`);
+    showNotification(`Added ${addQuantity} x ${product.name} to cart`);
   };
 
   const updateQuantity = (productId, delta) => {
@@ -113,182 +88,6 @@ export default function Billing() {
 
   const removeItem = (productId) => {
     setCart(prev => prev.filter(item => item.productId !== productId));
-  };
-
-  // ---------------- Barcode Scanning ----------------
-  const handleBarcodeSubmit = async (e) => {
-    e.preventDefault();
-    const code = barcodeInput.trim();
-    if (!code) return;
-    setBarcodeInput('');
-    await lookupAndAddByBarcode(code);
-  };
-
-  const lookupAndAddByBarcode = async (code) => {
-    setError('');
-    try {
-      let res;
-      try {
-        res = await api.get(`/products/barcode/${encodeURIComponent(code)}`);
-      } catch {
-        try {
-          res = await api.get(`/products/qr/${encodeURIComponent(code)}`);
-        } catch {
-          res = await api.get(`/products/search?q=${encodeURIComponent(code)}&page=0&size=1`);
-          if (res.data.data?.content?.length > 0) {
-            addToCart(res.data.data.content[0], 1);
-            return;
-          }
-          throw new Error('Not found');
-        }
-      }
-      const product = res.data.data;
-      if (product) {
-        addToCart(product, 1);
-      }
-    } catch {
-      setError(`No product found matching "${code}".`);
-    }
-  };
-
-  const startCameraScanner = async () => {
-    setError('');
-    setCameraScanning(true);
-
-    try {
-      const scanner = new Html5Qrcode('billing-scanner-region');
-      scannerRef.current = scanner;
-
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        async (decodedText) => {
-          await lookupAndAddByBarcode(decodedText);
-        },
-        () => {}
-      );
-    } catch (err) {
-      setCameraScanning(false);
-      setError('Camera access denied or unavailable. You can enter or scan the barcode manually below.');
-    }
-  };
-
-  const stopCameraScanner = async () => {
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-      } catch {}
-      scannerRef.current = null;
-    }
-    setCameraScanning(false);
-  };
-
-  // ---------------- Voice Adding with Noise Reducer ----------------
-  const startVoiceListening = async () => {
-    setError('');
-    setVoiceTranscript('');
-    setVoiceMatches(null);
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError('Speech recognition is not supported in this browser. Please use search or barcode scan.');
-      return;
-    }
-
-    // Initialize hardware DSP background noise reduction
-    try {
-      await noiseReducerRef.current.start();
-    } catch (err) {
-      console.warn('Microphone noise filter init:', err);
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = voiceLanguage;
-    recognition.continuous = false;
-    recognition.interimResults = false;
-
-    recognition.onresult = async (event) => {
-      const text = event.results[0][0].transcript;
-      setVoiceTranscript(text);
-      stopVoiceListening();
-      await processVoiceBillingCommand(text);
-    };
-
-    recognition.onerror = (event) => {
-      stopVoiceListening();
-      if (event.error === 'no-speech') {
-        setError('No speech detected. Please speak closer to microphone.');
-      } else if (event.error === 'not-allowed') {
-        setError('Microphone permission denied. Please allow microphone access in browser settings.');
-      } else if (event.error === 'network') {
-        setError('Voice recognition network error. Try again or use manual search.');
-      } else {
-        setError('Speech error: ' + event.error);
-      }
-    };
-
-    recognition.onend = () => stopVoiceListening();
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setVoiceListening(true);
-  };
-
-  const stopVoiceListening = () => {
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch {}
-      recognitionRef.current = null;
-    }
-    noiseReducerRef.current.stop();
-    setVoiceListening(false);
-  };
-
-  const processVoiceBillingCommand = async (text) => {
-    setVoiceProcessing(true);
-    setError('');
-    try {
-      const res = await api.post('/voice/parse-billing', { transcript: text });
-      const data = res.data.data;
-
-      if (!data) {
-        setError('Could not interpret voice command.');
-        return;
-      }
-
-      if (data.productId && !data.ambiguous) {
-        // Direct single match
-        addToCart({
-          id: data.productId,
-          name: data.productName,
-          sellingPrice: data.sellingPrice,
-          stockQuantity: data.stockQuantity,
-          unit: data.unit,
-        }, data.quantity || 1);
-      } else if (data.matches && data.matches.length > 0) {
-        // Ambiguous matches: prompt cashier to pick
-        setVoiceMatches({
-          matches: data.matches,
-          quantity: data.quantity || 1,
-        });
-      } else {
-        setError(data.message || `No product found for "${text}".`);
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to process voice command.');
-    } finally {
-      setVoiceProcessing(false);
-    }
-  };
-
-  const selectVoiceMatch = (m, qty) => {
-    addToCart({
-      id: m.id,
-      name: m.name,
-      sellingPrice: m.currentPrice,
-      stockQuantity: m.stockQuantity,
-      unit: m.unit,
-    }, qty);
-    setVoiceMatches(null);
   };
 
   // ---------------- Sale Submission ----------------
@@ -373,11 +172,7 @@ export default function Billing() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Smart Billing & Checkout</h1>
-          <p className="text-xs text-gray-500">Add products via Barcode Scanner, Voice Command, or Name Search</p>
-        </div>
-        <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full text-xs font-medium text-emerald-700">
-          <span>🔇</span>
-          <span>Background Noise Reducer Active (DSP)</span>
+          <p className="text-xs text-gray-500">Add products via Name Search</p>
         </div>
       </div>
 
@@ -391,146 +186,33 @@ export default function Billing() {
         <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>
       )}
 
-      {/* Voice Ambiguous Selection Modal */}
-      {voiceMatches && (
-        <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-          <p className="text-sm font-medium text-amber-800 mb-2">Multiple matching products found. Click to add:</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {voiceMatches.matches.map(m => (
-              <button
-                key={m.id}
-                onClick={() => selectVoiceMatch(m, voiceMatches.quantity)}
-                className="text-left p-2.5 bg-white border border-amber-300 rounded hover:bg-amber-100 text-sm flex justify-between items-center"
-              >
-                <span className="font-medium text-gray-800">{m.name}</span>
-                <span className="text-gray-600 text-xs">&#8377;{Number(m.currentPrice).toFixed(2)} | Qty: {voiceMatches.quantity}</span>
-              </button>
-            ))}
-          </div>
-          <button onClick={() => setVoiceMatches(null)} className="mt-2 text-xs text-amber-700 underline">Cancel</button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
 
-          {/* Quick Input Panel: Barcode + Voice + Search */}
+          {/* Product Search */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
-            
-            {/* Mobile-Optimized Action Bar */}
-            <div className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-3">
-              <button
-                type="button"
-                onClick={cameraScanning ? stopCameraScanner : startCameraScanner}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                  cameraScanning ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200'
-                }`}
-              >
-                <span>📷</span>
-                <span>{cameraScanning ? 'Stop Camera' : 'Scan Barcode'}</span>
-              </button>
-
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={voiceListening ? stopVoiceListening : startVoiceListening}
-                  disabled={voiceProcessing}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                    voiceListening
-                      ? 'bg-red-500 text-white animate-pulse'
-                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  }`}
-                >
-                  <span>🎤</span>
-                  <span>{voiceListening ? 'Listening...' : 'Voice Add'}</span>
-                </button>
-
-                <select
-                  value={voiceLanguage}
-                  onChange={(e) => setVoiceLanguage(e.target.value)}
-                  className="px-1.5 py-2 border border-slate-200 rounded-xl text-[11px] bg-slate-50 outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  {LANGUAGES.map(l => (
-                    <option key={l.code} value={l.code}>{l.code === 'en-IN' ? 'EN' : 'TA'}</option>
+            <div className="relative">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Product Name Search</label>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Type product name (e.g. Egg, Milk)..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              {(searchResults.length > 0 || searching) && (
+                <div className="absolute top-full left-0 right-0 bg-white border rounded-lg shadow-lg mt-1 z-10 max-h-60 overflow-y-auto">
+                  {searching && <div className="p-3 text-sm text-gray-500">Searching...</div>}
+                  {searchResults.map(p => (
+                    <button key={p.id} onClick={() => addToCart(p, 1)}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-50 text-sm flex justify-between items-center">
+                      <span>{p.name}</span>
+                      <span className="text-gray-500">&#8377;{Number(p.sellingPrice).toFixed(2)} / {p.unit}</span>
+                    </button>
                   ))}
-                </select>
-              </div>
-
-              {voiceProcessing && (
-                <div className="col-span-2 text-center text-xs text-emerald-600 animate-pulse font-medium py-1">
-                  Processing voice command...
-                </div>
-              )}
-
-              {voiceTranscript && !voiceProcessing && (
-                <div className="col-span-2 text-center text-xs text-slate-600 italic truncate py-0.5">
-                  Heard: "{voiceTranscript}"
                 </div>
               )}
             </div>
-
-            {/* Camera Scanner Viewport */}
-            {cameraScanning && (
-              <div className="bg-gray-900 rounded-lg p-2">
-                <div id="billing-scanner-region" className="rounded overflow-hidden" style={{ minHeight: 260 }} />
-                <p className="text-center text-xs text-gray-300 mt-2">Point camera at product barcode or QR code</p>
-              </div>
-            )}
-
-            {/* Dual Input Row: Barcode & Product Search */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Barcode Quick Entry */}
-              <form onSubmit={handleBarcodeSubmit} className="relative">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Barcode / QR Quick Entry (Laser / Manual)</label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={barcodeInput}
-                    onChange={(e) => setBarcodeInput(e.target.value)}
-                    placeholder="Scan or enter barcode & press Enter..."
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  <button type="submit" className="bg-gray-800 text-white px-3 py-2 rounded-lg text-xs font-medium hover:bg-black">
-                    Add
-                  </button>
-                </div>
-              </form>
-
-              {/* Product Name Search */}
-              <div className="relative">
-                <label className="block text-xs font-medium text-gray-600 mb-1">Product Name Search</label>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Type product name (e.g. Egg, Milk)..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                {(searchResults.length > 0 || searching) && (
-                  <div className="absolute top-full left-0 right-0 bg-white border rounded-lg shadow-lg mt-1 z-10 max-h-60 overflow-y-auto">
-                    {searching && <div className="p-3 text-sm text-gray-500">Searching...</div>}
-                    {searchResults.map(p => (
-                      <button key={p.id} onClick={() => addToCart(p, 1)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 text-sm flex justify-between items-center">
-                        <span>{p.name}</span>
-                        <span className="text-gray-500">&#8377;{Number(p.sellingPrice).toFixed(2)} / {p.unit}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Voice Command Quick Help */}
-            <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200 flex flex-wrap items-center gap-2 text-xs text-gray-600">
-              <span className="font-semibold text-gray-700">Voice commands:</span>
-              <span className="bg-white px-2 py-0.5 rounded border">"Add 2 eggs"</span>
-              <span className="bg-white px-2 py-0.5 rounded border">"1 kg rice"</span>
-              <span className="bg-white px-2 py-0.5 rounded border">"2 green milk"</span>
-              <span className="bg-white px-2 py-0.5 rounded border text-indigo-700 font-medium">"முட்டை 5"</span>
-              <span className="bg-white px-2 py-0.5 rounded border text-indigo-700 font-medium">"அரிசி 2 கிலோ"</span>
-            </div>
-
           </div>
 
           {/* Cart Table */}
@@ -547,7 +229,7 @@ export default function Billing() {
             {cart.length === 0 ? (
               <div className="p-8 text-center text-gray-500">
                 <span className="text-3xl block mb-2">🛒</span>
-                Cart is empty. Scan barcode, speak an item, or search above to add products.
+                Cart is empty. Search above to add products.
               </div>
             ) : (
               <>
@@ -746,7 +428,7 @@ export default function Billing() {
             disabled={submitting}
             className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-2 px-4 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
           >
-            {submitting ? 'Generating...' : 'Complete & Bill ➔'}
+            {submitting ? 'Generating...' : 'Complete & Bill'}
           </button>
         </div>
       )}

@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import AuthImage, { clearAuthImageCache } from '../components/AuthImage';
-import { BackgroundNoiseReducer } from '../utils/audioFilter';
 import { compressImage } from '../utils/imageHelper';
 import {
   CLIP_MODEL_NAME,
@@ -14,21 +13,6 @@ import {
 
 const UNITS = ['PIECE', 'KG', 'GRAM', 'LITER', 'ML', 'PACK', 'DOZEN'];
 
-const SAMPLE_VOICE_COMMANDS = {
-  'en-IN': [
-    'Add Milk Bread price 45 pack',
-    'Add Atta price 65 kg',
-    'Add Tata Salt price 28',
-    'Add Amul Butter price 55',
-  ],
-  'ta-IN': [
-    'முட்டை விலை 8 ரூபாய்',
-    'அரிசி விலை கிலோ 65 ரூபாய்',
-    'கோதுமை மாவு விலை 65 கிலோ',
-    'பால் விலை 30 லிட்டர்',
-  ],
-};
-
 const emptyForm = {
   name: '',
   sellingPrice: '',
@@ -39,7 +23,6 @@ const emptyForm = {
 export default function ProductForm() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const isEdit = Boolean(id);
 
   const [form, setForm] = useState(emptyForm);
@@ -51,7 +34,6 @@ export default function ProductForm() {
   const [fetchLoading, setFetchLoading] = useState(isEdit);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
-  const [voiceNotice, setVoiceNotice] = useState('');
 
   // Camera Capture for Product Photo
   const [cameraActive, setCameraActive] = useState(false);
@@ -59,28 +41,6 @@ export default function ProductForm() {
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
   const extraFileInputRef = useRef(null);
-
-  // Voice Fill State
-  const [voiceListening, setVoiceListening] = useState(false);
-  const [voiceProcessing, setVoiceProcessing] = useState(false);
-  const [voiceLanguage, setVoiceLanguage] = useState('en-IN');
-  const [voiceTranscript, setVoiceTranscript] = useState('');
-  const recognitionRef = useRef(null);
-  const noiseReducerRef = useRef(new BackgroundNoiseReducer());
-
-  // Check if product was passed from Voice modal
-  useEffect(() => {
-    if (location.state?.voiceProduct) {
-      const vp = location.state.voiceProduct;
-      setForm((prev) => ({
-        ...prev,
-        name: vp.name || prev.name,
-        sellingPrice: vp.sellingPrice != null ? vp.sellingPrice.toString() : prev.sellingPrice,
-        unit: vp.unit || prev.unit,
-      }));
-      setVoiceNotice(`✨ Prefilled by voice: "${vp.transcript || vp.name}"`);
-    }
-  }, [location.state]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -111,7 +71,6 @@ export default function ProductForm() {
 
   useEffect(() => {
     return () => {
-      stopVoiceListening();
       stopCamera();
     };
   }, []);
@@ -259,89 +218,6 @@ export default function ProductForm() {
     }
   };
 
-  const startVoiceListening = async () => {
-    setError('');
-    setVoiceNotice('');
-    setVoiceTranscript('');
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError('Speech recognition is not supported in this browser. Please use text input or click an example.');
-      return;
-    }
-
-    try {
-      await noiseReducerRef.current.start();
-    } catch (err) {
-      console.warn('Noise reducer warning:', err);
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = voiceLanguage;
-    recognition.continuous = false;
-    recognition.interimResults = false;
-
-    recognition.onresult = async (event) => {
-      const text = event.results[0][0].transcript;
-      setVoiceTranscript(text);
-      stopVoiceListening();
-      await processVoiceProductCommand(text);
-    };
-
-    recognition.onerror = (event) => {
-      stopVoiceListening();
-      if (event.error === 'no-speech') {
-        setError('No speech detected. Please speak closer to microphone.');
-      } else if (event.error === 'not-allowed') {
-        setError('Microphone access denied. Please grant permission in browser.');
-      } else {
-        setError(`Voice error (${event.error}). You can also click sample chips below.`);
-      }
-    };
-
-    recognition.onend = () => stopVoiceListening();
-
-    recognitionRef.current = recognition;
-    recognition.start();
-    setVoiceListening(true);
-  };
-
-  const stopVoiceListening = () => {
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch {}
-      recognitionRef.current = null;
-    }
-    noiseReducerRef.current.stop();
-    setVoiceListening(false);
-  };
-
-  const processVoiceProductCommand = async (text) => {
-    setVoiceProcessing(true);
-    setError('');
-    try {
-      const res = await api.post('/voice/parse-product', { transcript: text });
-      const data = res.data.data;
-
-      if (!data || !data.success) {
-        setError(data?.message || 'Could not understand product details. Please try again or fill manually.');
-        return;
-      }
-
-      setForm((prev) => ({
-        ...prev,
-        name: data.name || prev.name,
-        sellingPrice: data.sellingPrice != null ? data.sellingPrice.toString() : prev.sellingPrice,
-        unit: data.unit || prev.unit,
-      }));
-
-      setVoiceNotice(`✨ Successfully filled by voice: "${text}"`);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to parse voice command');
-    } finally {
-      setVoiceProcessing(false);
-    }
-  };
-
   const validate = () => {
     const errors = {};
     if (!form.name.trim()) errors.name = 'Product name is required';
@@ -367,8 +243,6 @@ export default function ProductForm() {
       sellingPrice: Number(form.sellingPrice),
       stockQuantity: 0,
       unit: form.unit,
-      barcode: null,
-      qrCode: null,
       imageUrl: form.imageUrl || null,
     };
 
@@ -413,72 +287,13 @@ export default function ProductForm() {
         <h1 className="text-2xl font-bold text-gray-800">
           {isEdit ? 'Edit Product' : 'Add Product'}
         </h1>
-
-        {/* Voice Auto-Fill Bar */}
-        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 rounded-lg p-1.5 text-xs">
-          <select
-            value={voiceLanguage}
-            onChange={(e) => setVoiceLanguage(e.target.value)}
-            className="bg-white border border-gray-300 rounded px-2 py-1 text-xs text-gray-700 outline-none"
-          >
-            <option value="en-IN">English (India)</option>
-            <option value="ta-IN">தமிழ் (Tamil)</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={voiceListening ? stopVoiceListening : startVoiceListening}
-            disabled={voiceProcessing}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-              voiceListening
-                ? 'bg-red-600 text-white animate-pulse'
-                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-            }`}
-          >
-            <span>🎙️</span>
-            <span>{voiceListening ? 'Listening (DSP On)...' : voiceProcessing ? 'Interpreting...' : 'Fill by Voice'}</span>
-          </button>
-        </div>
       </div>
-
-      {/* Voice notice / status */}
-      {voiceNotice && (
-        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm flex items-center justify-between">
-          <span>{voiceNotice}</span>
-          <button onClick={() => setVoiceNotice('')} className="text-emerald-600 hover:text-emerald-900 font-bold ml-2">×</button>
-        </div>
-      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
           {error}
         </div>
       )}
-
-      {/* Clickable Quick Sample Voice Commands */}
-      <div className="mb-5 p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs">
-        <div className="flex items-center justify-between mb-2 text-gray-600">
-          <span className="font-semibold">💡 Try saying or clicking an example to auto-fill:</span>
-          <span className="text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-            Noise Reducer Active
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {SAMPLE_VOICE_COMMANDS[voiceLanguage].map((cmd, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => {
-                setVoiceTranscript(cmd);
-                processVoiceProductCommand(cmd);
-              }}
-              className="bg-white hover:bg-indigo-50 border border-gray-200 hover:border-indigo-300 text-gray-700 px-2.5 py-1 rounded-md text-left transition-all"
-            >
-              &ldquo;{cmd}&rdquo;
-            </button>
-          ))}
-        </div>
-      </div>
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6 max-w-xl">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,5 +1,6 @@
 package com.store.service;
 
+import com.store.cache.CacheInvalidationService;
 import com.store.dto.InventoryAdjustRequest;
 import com.store.dto.ProductResponse;
 import com.store.dto.StockMovementResponse;
@@ -12,6 +13,7 @@ import com.store.exception.ResourceNotFoundException;
 import com.store.repository.ProductRepository;
 import com.store.repository.StockMovementRepository;
 import com.store.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -31,13 +33,23 @@ public class InventoryService {
     private final ProductRepository productRepository;
     private final StockMovementRepository stockMovementRepository;
     private final UserRepository userRepository;
+    private final CacheInvalidationService cacheInvalidationService;
 
     public InventoryService(ProductRepository productRepository,
                             StockMovementRepository stockMovementRepository,
                             UserRepository userRepository) {
+        this(productRepository, stockMovementRepository, userRepository, null);
+    }
+
+    @Autowired
+    public InventoryService(ProductRepository productRepository,
+                            StockMovementRepository stockMovementRepository,
+                            UserRepository userRepository,
+                            CacheInvalidationService cacheInvalidationService) {
         this.productRepository = productRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.userRepository = userRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
     }
 
     private String resolveCurrentEmployeeName() {
@@ -87,6 +99,10 @@ public class InventoryService {
                 .notes(request.getNotes())
                 .createdBy(employeeName)
                 .build());
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictStockChangeAfterCommit(product.getId());
+        }
 
         return toProductResponse(product);
     }

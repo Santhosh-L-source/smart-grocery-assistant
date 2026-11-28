@@ -13,6 +13,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "@huggingface/transformers": "^4.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.21.1",
     "html5-qrcode": "^2.3.8",
@@ -20,7 +21,8 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.11.1",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

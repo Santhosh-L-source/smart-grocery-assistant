@@ -51,7 +51,7 @@ export default function Login() {
       if (res.data.data.role === 'ADMIN') {
         navigate('/admin');
       } else {
-        navigate('/billing');
+        navigate('/scan');
       }
     } catch (err) {
       if (!err.response) {

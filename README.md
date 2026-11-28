@@ -90,15 +90,22 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ---
 
-## 📷 AI Product Image Recognition
+## 📷 AI Product Image Recognition (CLIP + pgvector + OCR)
 
-- **Visual Product Registration**: During product creation, Admin can capture reference photos with a camera or upload image files.
-- **Persistent Storage**: Reference images are stored in `backend/uploads/products/` and metadata stored in PostgreSQL `product_images`.
-- **Vector Embeddings**: 512-dimensional L2-normalized image embeddings are generated and stored during registration.
-- **pgvector Evaluation**: Evaluated native `pgvector` vs serialized text vector representation. The portable serialized architecture enables cross-platform zero-dependency vector dot-product cosine similarity calculation in PostgreSQL and in-memory cache.
-- **Confidence Tiers**:
-  - **HIGH (>= 82%)**: Automatic high-confidence match displayed immediately with PostgreSQL-verified price.
-  - **MEDIUM (60% - 82%)**: Top 3 matching product choices presented for cashier confirmation.
-  - **LOW (< 60%)**: Staff guided to manual search or rescanning.
-- **Safety & Billing Integrity**: Product selling prices are strictly retrieved from PostgreSQL and cannot be altered by AI models. Staff can adjust item quantities (`-`, `+`, quick chips `+2`, `+5`, `+10`) and add directly to bill.
+- **pgvector Installation (Ubuntu / Debian)**:
+  ```bash
+  sudo apt install postgresql-16-pgvector
+  ```
+  Then run [`db/setup.sql`](./db/setup.sql) (`CREATE EXTENSION IF NOT EXISTS vector;`).
+- **Visual Product Registration**: Admin uploads/captures up to 10 photos per product (JPEG/PNG/WebP, max 2 MB). Browser computes 512-dim `Xenova/clip-vit-base-patch32` embeddings across 5 variants (`original`, `dark`, `blur`, `rotate`, `zoom`).
+- **Persistent Storage**: Reference images & 256px thumbnails are stored in PostgreSQL `product_images` (`BYTEA`), and 512-dim vectors are indexed in `product_image_embeddings` (`vector(512)` with HNSW cosine index `<=>`).
+- **Confidence Tiers & Calibration** (*Calibrate with your own products.*):
+  - `STORE_RECOGNITION_HIGH=0.85`: High-confidence match displayed with PostgreSQL-verified price & stock.
+  - `STORE_RECOGNITION_LOW=0.65`: Moderate confidence — top 3 candidates presented for staff selection.
+  - Below `0.65`: `NONE` — staff guided to retake or search by name/voice.
+  - `STORE_RECOGNITION_OCR_BOOST=0.05`: Optional Tesseract.js OCR boost when product name/brand appears on packaging.
+- **Redis Caching**:
+  - Supports `REDIS_ENABLED`, `REDIS_URL` (TLS/Upstash), or `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_SSL`.
+  - Caches catalog details, normalized searches, categories, and dashboard summaries. PostgreSQL remains the permanent source of truth for all prices, stock, and billing.
+- **Safety & Billing Integrity**: Product selling prices and stock are strictly retrieved from PostgreSQL and cannot be altered by AI models or stale Redis cache. Staff must explicitly confirm before adding an item to a bill.
 

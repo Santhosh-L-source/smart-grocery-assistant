@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import api from '../services/api';
+import AuthImage from '../components/AuthImage';
 import { BackgroundNoiseReducer } from '../utils/audioFilter';
 
 const LANGUAGES = [
@@ -87,6 +88,7 @@ export default function Billing() {
         stock: Number(product.stockQuantity),
         quantity: addQuantity,
         imageUrl: product.imageUrl,
+        primaryImageId: product.primaryImageId,
       }];
     });
     setSearch('');
@@ -558,17 +560,14 @@ export default function Billing() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          {item.imageUrl ? (
-                            <img
-                              src={item.imageUrl}
-                              alt={item.name}
-                              className="w-11 h-11 object-cover rounded-lg border border-slate-200 bg-white flex-shrink-0"
-                            />
-                          ) : (
-                            <div className="w-11 h-11 bg-white rounded-lg border border-slate-200 flex items-center justify-center text-lg flex-shrink-0 shadow-2xs">
-                              📦
-                            </div>
-                          )}
+                          <AuthImage
+                            imageId={item.primaryImageId}
+                            productId={item.productId}
+                            fallbackUrl={item.imageUrl}
+                            size="thumb"
+                            alt={item.name}
+                            className="w-11 h-11 object-cover rounded-lg border border-slate-200 bg-white flex-shrink-0"
+                          />
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900 text-sm truncate">{item.name}</div>
                             <div className="text-xs text-slate-500 font-medium">
@@ -638,17 +637,14 @@ export default function Billing() {
                       <tr key={item.productId} className="hover:bg-gray-50">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            {item.imageUrl ? (
-                              <img
-                                src={item.imageUrl}
-                                alt={item.name}
-                                className="w-10 h-10 object-cover rounded border border-gray-200 bg-white flex-shrink-0"
-                              />
-                            ) : (
-                              <div className="w-10 h-10 bg-gray-100 rounded border border-gray-200 flex items-center justify-center text-base flex-shrink-0">
-                                📦
-                              </div>
-                            )}
+                            <AuthImage
+                              imageId={item.primaryImageId}
+                              productId={item.productId}
+                              fallbackUrl={item.imageUrl}
+                              size="thumb"
+                              alt={item.name}
+                              className="w-10 h-10 object-cover rounded border border-gray-200 bg-white flex-shrink-0"
+                            />
                             <div>
                               <div className="font-medium text-gray-800">{item.name}</div>
                               <div className="text-xs text-gray-500">{item.unit}</div>

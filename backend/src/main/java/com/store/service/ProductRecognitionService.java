@@ -24,7 +24,9 @@ public class ProductRecognitionService {
 
     private static final Logger log = LoggerFactory.getLogger(ProductRecognitionService.class);
 
-    // Calibrated confidence thresholds for multi-resolution HSV color & texture histograms
+    // Calibrated confidence thresholds for multi-resolution HSV color & texture
+    // 
+    // histograms
     private static final double HIGH_CONFIDENCE_THRESHOLD = 0.70;
     private static final double MEDIUM_CONFIDENCE_THRESHOLD = 0.45;
 
@@ -37,7 +39,9 @@ public class ProductRecognitionService {
         private final String imageUrl;
         private final float[] embedding;
 
-        public CachedReferenceImage(Long productId, String name, java.math.BigDecimal sellingPrice, java.math.BigDecimal stockQuantity, com.store.enums.Unit unit, String imageUrl, float[] embedding) {
+                
+        public CachedReferenceImage(Long productId, String name, java.math.BigDecimal sellingPrice,
+                java.math.BigDecimal stockQuantity, com.store.enums.Unit unit, String imageUrl, float[] embedding) {
             this.productId = productId;
             this.name = name;
             this.sellingPrice = sellingPrice;
@@ -46,14 +50,55 @@ public class ProductRecognitionService {
             this.imageUrl = imageUrl;
             this.embedding = embedding;
         }
+            
+        
 
-        public Long getProductId() { return productId; }
-        public String getName() { return name; }
-        public java.math.BigDecimal getSellingPrice() { return sellingPrice; }
-        public java.math.BigDecimal getStockQuantity() { return stockQuantity; }
-        public com.store.enums.Unit getUnit() { return unit; }
-        public String getImageUrl() { return imageUrl; }
-        public float[] getEmbedding() { return embedding; }
+        
+            
+        
+
+        public Long getProductId() {
+            
+        
+
+            return productId;
+            
+        
+
+        }
+            
+        
+
+        
+            
+        
+
+        public String getName() {
+            
+        
+            return name;
+        }
+
+        public java.math.BigDecimal getSellingPrice() {
+            return sellingPrice;
+        }
+
+        public java.math.BigDecimal getStockQuantity() {
+    // 
+            return stockQuantity;
+        }
+
+        public com.store.enums.Unit getUnit() {
+            return unit;
+        }
+
+        public String getImageUrl() {
+            return imageUrl;
+        }
+
+        public float[] getEmbedding() {
+            return embedding;
+        }
     }
 
     private final ProductRepository productRepository;
@@ -61,13 +106,14 @@ public class ProductRecognitionService {
     private final FileStorageService fileStorageService;
     private final ImageEmbeddingService imageEmbeddingService;
 
-    // Ultra-fast in-memory cache to guarantee sub-10ms camera recognition without database network roundtrips
+    // Ultra-fast in-memory cache to guarantee sub-10ms camera recognition without
+    // database network roundtrips
     private final List<CachedReferenceImage> cachedReferenceImages = new CopyOnWriteArrayList<CachedReferenceImage>();
 
     public ProductRecognitionService(ProductRepository productRepository,
-                                     ProductImageRepository productImageRepository,
-                                     FileStorageService fileStorageService,
-                                     ImageEmbeddingService imageEmbeddingService) {
+            ProductImageRepository productImageRepository,
+            FileStorageService fileStorageService,
+            ImageEmbeddingService imageEmbeddingService) {
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
         this.fileStorageService = fileStorageService;
@@ -89,6 +135,7 @@ public class ProductRecognitionService {
             }
         }).start();
     }
+                    
 
     public synchronized void refreshCache() {
         try {
@@ -105,13 +152,13 @@ public class ProductRecognitionService {
                             p.getStockQuantity(),
                             p.getUnit(),
                             p.getImageUrl(),
-                            emb
-                    ));
+                            emb));
                 }
             }
             cachedReferenceImages.clear();
             cachedReferenceImages.addAll(fresh);
-            log.info("Refreshed in-memory recognition cache: {} products loaded for instantaneous matching", cachedReferenceImages.size());
+            log.info("Refreshed in-memory recognition cache: {} products loaded for instantaneous matching",
+                    cachedReferenceImages.size());
         } catch (Exception e) {
             log.warn("Error refreshing recognition cache: {}", e.getMessage());
         }
@@ -121,6 +168,7 @@ public class ProductRecognitionService {
     public int reindexAllProductImages() {
         List<ProductImage> allImages = productImageRepository.findAll();
         int count = 0;
+            
         for (ProductImage pi : allImages) {
             String path = pi.getImagePath();
             if (path != null && !path.trim().isEmpty()) {
@@ -143,7 +191,8 @@ public class ProductRecognitionService {
     }
 
     @Transactional
-    public ProductImageResponse addReferenceImage(Long productId, String base64Data, boolean isPrimary) throws IOException {
+    public ProductImageResponse addReferenceImage(Long productId, String base64Data, boolean isPrimary)
+            throws IOException {
         Optional<Product> optProduct = productRepository.findById(productId);
         if (!optProduct.isPresent()) {
             throw new ResourceNotFoundException("Product", "id", productId);
@@ -157,6 +206,7 @@ public class ProductRecognitionService {
 
         if (isPrimary) {
             List<ProductImage> existing = productImageRepository.findByProductId(productId);
+                
             for (ProductImage pi : existing) {
                 if (pi.isPrimary()) {
                     pi.setPrimary(false);
@@ -180,7 +230,8 @@ public class ProductRecognitionService {
 
         ProductImage saved = productImageRepository.save(productImage);
         refreshCache();
-        log.info("Saved reference image for product {} (ID: {}) with 512-dim embedding", product.getName(), product.getId());
+        log.info("Saved reference image for product {} (ID: {}) with 512-dim embedding", product.getName(),
+                product.getId());
 
         return toImageResponse(saved);
     }
@@ -197,7 +248,8 @@ public class ProductRecognitionService {
 
     /**
      * Camera-based image recognition.
-     * Executes in ~2-5ms by comparing against the pre-loaded in-memory vector cache.
+     * Executes in ~2-5ms by comparing against the pre-loaded in-memory vector
+     * cache.
      */
     public ImageRecognitionResponse recognizeProduct(ImageRecognitionRequest request) {
         if (request == null || request.getImageBase64() == null || request.getImageBase64().trim().isEmpty()) {
@@ -241,8 +293,8 @@ public class ProductRecognitionService {
                     .confidenceLevel("LOW")
                     .message("No reference product images registered in catalog. Ask Admin to register product images.")
                     .build();
-        }
-
+        } 
+ 
         // Aggregate best match per product in memory
         Map<Long, Double> productBestScores = new HashMap<Long, Double>();
         Map<Long, CachedReferenceImage> productMeta = new HashMap<Long, CachedReferenceImage>();
@@ -264,12 +316,19 @@ public class ProductRecognitionService {
             double score = entry.getValue();
             CachedReferenceImage meta = productMeta.get(pId);
 
+            // Always fetch current authoritative price and stock from PostgreSQL
+            Optional<Product> liveProductOpt = productRepository.findByIdAndActiveTrue(pId);
+            java.math.BigDecimal livePrice = liveProductOpt.isPresent() ? liveProductOpt.get().getSellingPrice() : meta.getSellingPrice();
+            java.math.BigDecimal liveStock = liveProductOpt.isPresent() ? liveProductOpt.get().getStockQuantity() : meta.getStockQuantity();
+            com.store.enums.Unit liveUnit = liveProductOpt.isPresent() ? liveProductOpt.get().getUnit() : meta.getUnit();
+            String liveName = liveProductOpt.isPresent() ? liveProductOpt.get().getName() : meta.getName();
+
             rankedMatches.add(ProductMatchDto.builder()
                     .productId(meta.getProductId())
-                    .name(meta.getName())
-                    .sellingPrice(meta.getSellingPrice())     // Exact price from PostgreSQL
-                    .stockQuantity(meta.getStockQuantity())   // Exact stock from PostgreSQL
-                    .unit(meta.getUnit())
+                    .name(liveName)
+                    .sellingPrice(livePrice) // Exact price from PostgreSQL
+                    .stockQuantity(liveStock) // Exact stock from PostgreSQL
+                    .unit(liveUnit)
                     .imageUrl(meta.getImageUrl())
                     .similarityScore(score)
                     .confidencePercentage((int) Math.round(score * 100))
@@ -305,6 +364,7 @@ public class ProductRecognitionService {
                     .matchFound(true)
                     .confidenceLevel("HIGH")
                     .bestMatch(best)
+                            
                     .topMatches(topList)
                     .message("Product identified (" + best.getConfidencePercentage() + "% match).")
                     .build();
@@ -330,7 +390,8 @@ public class ProductRecognitionService {
                     .confidenceLevel("LOW")
                     .bestMatch(best)
                     .topMatches(suggestions)
-                    .message("Low visual confidence (" + best.getConfidencePercentage() + "%). Check suggestions below or search manually.")
+                    .message("Low visual confidence (" + best.getConfidencePercentage()
+                            + "%). Check suggestions below or search manually.")
                     .build();
         }
     }

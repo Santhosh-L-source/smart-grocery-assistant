@@ -7,21 +7,25 @@ export default function Sidebar() {
   const isAdmin = user?.role === 'ADMIN';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navItems = [
-    ...(isAdmin ? [{ path: '/', label: 'Sales Dashboard', icon: '📊', adminOnly: true }] : []),
-    ...(isAdmin ? [{ path: '/admin', label: 'Admin Panel', icon: '⚙️', adminOnly: true }] : []),
-    { path: '/billing', label: 'Billing POS', icon: '🧾', adminOnly: false },
-    { path: '/scanner', label: 'Price Scanner', icon: '📷', adminOnly: false },
-    { path: '/products', label: 'Products & Prices', icon: '📦', adminOnly: false },
-    ...(isAdmin
-      ? [
-          { path: '/sales', label: 'Sales History', icon: '💰', adminOnly: true },
-          { path: '/price-history', label: 'Price History', icon: '📈', adminOnly: true },
-          { path: '/inventory', label: 'Inventory', icon: '🏪', adminOnly: true },
-          { path: '/voice', label: 'Voice Assistant', icon: '🎤', adminOnly: true },
-        ]
-      : []),
-  ];
+  const navItems = isAdmin
+    ? [
+        { path: '/admin', label: 'Admin Panel', icon: '⚙️', adminOnly: true },
+        { path: '/dashboard', label: 'Dashboard', icon: '📊', adminOnly: true },
+        { path: '/scan', label: 'Scan & Bill', icon: '📸', adminOnly: false },
+        { path: '/billing', label: 'Billing', icon: '🧾', adminOnly: false },
+        { path: '/products', label: 'Products & Prices', icon: '📦', adminOnly: false },
+        { path: '/sales', label: 'Sales History', icon: '💰', adminOnly: true },
+        { path: '/price-history', label: 'Price History', icon: '📈', adminOnly: true },
+        { path: '/inventory', label: 'Inventory', icon: '🏪', adminOnly: true },
+        { path: '/voice', label: 'Voice Assistant', icon: '🎤', adminOnly: true },
+      ]
+    : [
+        { path: '/scan', label: 'Scan & Bill', icon: '📸', adminOnly: false },
+        { path: '/billing', label: 'Billing', icon: '🧾', adminOnly: false },
+        { path: '/sales', label: 'Sales History', icon: '💰', adminOnly: false },
+        { path: '/dashboard', label: 'Dashboard', icon: '📊', adminOnly: false },
+        { path: '/products', label: 'Products & Prices', icon: '📦', adminOnly: false },
+      ];
 
   const displayName = user?.name || user?.employeeId || 'User';
   const displayRole = user?.role || 'STAFF';
@@ -118,6 +122,18 @@ export default function Sidebar() {
       {/* Mobile Bottom Navigation Bar */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-40 flex items-center justify-around px-2 py-1 pb-[max(env(safe-area-inset-bottom,0px),8px)] shadow-lg">
         <NavLink
+          to="/scan"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
+              isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-xl leading-none mb-1">📸</span>
+          Scan
+        </NavLink>
+
+        <NavLink
           to="/billing"
           className={({ isActive }) =>
             `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
@@ -127,18 +143,6 @@ export default function Sidebar() {
         >
           <span className="text-xl leading-none mb-1">🧾</span>
           Billing
-        </NavLink>
-
-        <NavLink
-          to="/scanner"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
-              isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-xl leading-none mb-1">📷</span>
-          Scanner
         </NavLink>
 
         <NavLink

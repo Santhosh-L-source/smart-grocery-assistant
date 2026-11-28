@@ -89,4 +89,10 @@ public class ProductController {
         ProductResponse product = productService.getByQrCode(qrCode);
         return ResponseEntity.ok(ApiResponse.success(product));
     }
+
+    @GetMapping("/categories")
+    public ResponseEntity<ApiResponse<java.util.List<String>>> getAllCategories() {
+        java.util.List<String> categories = productService.getAllCategories();
+        return ResponseEntity.ok(ApiResponse.success(categories));
+    }
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import AuthImage from '../components/AuthImage';
 import { BackgroundNoiseReducer } from '../utils/audioFilter';
 
 const SAMPLE_VOICE_COMMANDS = {
@@ -19,20 +20,14 @@ const SAMPLE_VOICE_COMMANDS = {
   ],
 };
 
-function ProductThumb({ src, name, size = 'w-12 h-12' }) {
-  const [error, setError] = useState(false);
-  if (!src || error) {
-    return (
-      <div className={`${size} bg-slate-100 rounded-lg border border-slate-200 flex items-center justify-center text-xl flex-shrink-0 shadow-2xs`}>
-        📦
-      </div>
-    );
-  }
+function ProductThumb({ product, size = 'w-12 h-12' }) {
   return (
-    <img
-      src={src}
-      alt={name}
-      onError={() => setError(true)}
+    <AuthImage
+      imageId={product.primaryImageId}
+      productId={product.id}
+      fallbackUrl={product.imageUrl}
+      size="thumb"
+      alt={product.name}
       className={`${size} object-cover rounded-lg border border-slate-200 bg-white flex-shrink-0`}
     />
   );
@@ -284,7 +279,7 @@ export default function Products() {
               {products.map((p) => (
                 <div key={p.id} className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between gap-3 shadow-2xs">
                   <div className="flex items-center gap-3 min-w-0">
-                    <ProductThumb src={p.imageUrl} name={p.name} size="w-12 h-12" />
+                    <ProductThumb product={p} size="w-12 h-12" />
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-900 text-sm truncate">{p.name}</div>
                       <div className="text-xs text-slate-500 font-medium">{p.unit}</div>
@@ -325,7 +320,7 @@ export default function Products() {
                     <tr key={p.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 font-medium text-gray-800">
                         <div className="flex items-center gap-3">
-                          <ProductThumb src={p.imageUrl} name={p.name} size="w-9 h-9" />
+                          <ProductThumb product={p} size="w-9 h-9" />
                           <span>{p.name}</span>
                         </div>
                       </td>

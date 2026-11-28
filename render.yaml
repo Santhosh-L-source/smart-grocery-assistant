@@ -23,3 +23,13 @@ services:
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-20b
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: REDIS_URL
+        sync: false
+      - key: STORE_RECOGNITION_HIGH
+        value: "0.85"
+      - key: STORE_RECOGNITION_LOW
+        value: "0.65"
+      - key: STORE_RECOGNITION_OCR_BOOST
+        value: "0.05"

@@ -8,6 +8,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
 import Scanner from './pages/Scanner';
+import ScanAndBill from './pages/ScanAndBill';
 import Billing from './pages/Billing';
 import VoiceAssistant from './pages/VoiceAssistant';
 import PriceHistory from './pages/PriceHistory';
@@ -18,9 +19,9 @@ import Login from './pages/Login';
 function HomeRoute() {
   const { user } = useAuth();
   if (user?.role === 'ADMIN') {
-    return <Dashboard />;
+    return <Navigate to="/admin" replace />;
   }
-  return <Navigate to="/billing" replace />;
+  return <Navigate to="/scan" replace />;
 }
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
           <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
             {/* Common / Staff Accessible Routes */}
             <Route index element={<HomeRoute />} />
+            <Route path="scan" element={<ScanAndBill />} />
             <Route path="billing" element={<Billing />} />
             <Route path="scanner" element={<Scanner />} />
             <Route path="products" element={<Products />} />

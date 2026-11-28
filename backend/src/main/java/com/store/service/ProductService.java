@@ -1,11 +1,18 @@
 package com.store.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.store.cache.CacheInvalidationService;
+import com.store.cache.StoreCacheService;
 import com.store.dto.ProductRequest;
 import com.store.dto.ProductResponse;
 import com.store.entity.Product;
+import com.store.entity.ProductImage;
 import com.store.exception.DuplicateResourceException;
 import com.store.exception.ResourceNotFoundException;
+import com.store.repository.ProductImageRepository;
 import com.store.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -22,15 +29,68 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductRecognitionService recognitionService;
+    private final ProductImageRepository productImageRepository;
+    private final StoreCacheService cacheService;
+    private final CacheInvalidationService cacheInvalidationService;
+
+    @Value("${store.cache.ttl.products-seconds:300}")
+    private long productsTtlSeconds = 300L;
+
+    @Value("${store.cache.ttl.product-search-seconds:120}")
+    private long searchTtlSeconds = 120L;
+
+    @Value("${store.cache.ttl.categories-seconds:1800}")
+    private long categoriesTtlSeconds = 1800L;
 
     public ProductService(ProductRepository productRepository) {
-        this(productRepository, null);
+        this(productRepository, null, null, null, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public ProductService(ProductRepository productRepository, ProductRecognitionService recognitionService) {
+        this(productRepository, recognitionService, null, null, null);
+    }
+
+    @Autowired
+    public ProductService(
+            ProductRepository productRepository,
+            ProductRecognitionService recognitionService,
+            ProductImageRepository productImageRepository,
+            StoreCacheService cacheService,
+            CacheInvalidationService cacheInvalidationService) {
         this.productRepository = productRepository;
         this.recognitionService = recognitionService;
+        this.productImageRepository = productImageRepository;
+        this.cacheService = cacheService;
+        this.cacheInvalidationService = cacheInvalidationService;
+    }
+
+    public static class CachedProductPage {
+        private List<ProductResponse> content;
+        private long totalElements;
+
+        public CachedProductPage() {
+        }
+
+        public CachedProductPage(List<ProductResponse> content, long totalElements) {
+            this.content = content;
+            this.totalElements = totalElements;
+        }
+
+        public List<ProductResponse> getContent() {
+            return content;
+        }
+
+        public void setContent(List<ProductResponse> content) {
+            this.content = content;
+        }
+
+        public long getTotalElements() {
+            return totalElements;
+        }
+
+        public void setTotalElements(long totalElements) {
+            this.totalElements = totalElements;
+        }
     }
 
     @Transactional
@@ -56,7 +116,12 @@ public class ProductService {
         if (recognitionService != null && request.getImageUrl() != null && request.getImageUrl().startsWith("data:image")) {
             try {
                 recognitionService.addReferenceImage(saved.getId(), request.getImageUrl(), true);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictProductAfterCommit(saved.getId());
         }
 
         return toResponse(saved);
@@ -92,7 +157,12 @@ public class ProductService {
         if (recognitionService != null && request.getImageUrl() != null && request.getImageUrl().startsWith("data:image")) {
             try {
                 recognitionService.addReferenceImage(saved.getId(), request.getImageUrl(), true);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictProductAfterCommit(saved.getId());
         }
 
         return toResponse(saved);
@@ -107,6 +177,10 @@ public class ProductService {
         Product product = opt.get();
         product.setActive(false);
         productRepository.save(product);
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictProductAfterCommit(id);
+        }
     }
 
     @Transactional
@@ -118,16 +192,34 @@ public class ProductService {
         Product product = opt.get();
         product.setActive(true);
         Product saved = productRepository.save(product);
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictProductAfterCommit(id);
+        }
+
         return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public ProductResponse getProduct(Long id) {
+        String cacheKey = "product:" + id;
+        if (cacheService != null && cacheService.isEnabled()) {
+            ProductResponse cached = cacheService.get(cacheKey, ProductResponse.class);
+            if (cached != null) {
+                return cached;
+            }
+        }
+
         Optional<Product> opt = productRepository.findByIdAndActiveTrue(id);
         if (!opt.isPresent()) {
             throw new ResourceNotFoundException("Product", "id", id);
         }
-        return toResponse(opt.get());
+        ProductResponse response = toResponse(opt.get());
+
+        if (cacheService != null && cacheService.isEnabled()) {
+            cacheService.put(cacheKey, response, productsTtlSeconds);
+        }
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -152,12 +244,43 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> searchProducts(String query, Pageable pageable) {
+        String normalized = normalizeSearchQuery(query);
+        String cacheKey = "product-search:" + normalized + ":p" + pageable.getPageNumber() + ":s" + pageable.getPageSize();
+
+        if (cacheService != null && cacheService.isEnabled()) {
+            CachedProductPage cached = cacheService.get(cacheKey, CachedProductPage.class);
+            if (cached != null && cached.getContent() != null) {
+                return new PageImpl<ProductResponse>(cached.getContent(), pageable, cached.getTotalElements());
+            }
+        }
+
         Page<Product> page = productRepository.search(query, pageable);
         List<ProductResponse> list = new ArrayList<ProductResponse>();
         for (Product p : page.getContent()) {
             list.add(toResponse(p));
         }
+
+        if (cacheService != null && cacheService.isEnabled()) {
+            cacheService.put(cacheKey, new CachedProductPage(list, page.getTotalElements()), searchTtlSeconds);
+        }
         return new PageImpl<ProductResponse>(list, pageable, page.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getAllCategories() {
+        String cacheKey = "product-categories:all";
+        if (cacheService != null && cacheService.isEnabled()) {
+            List<String> cached = cacheService.get(cacheKey, new TypeReference<List<String>>() {});
+            if (cached != null) {
+                return cached;
+            }
+        }
+
+        List<String> categories = productRepository.findDistinctActiveCategories();
+        if (cacheService != null && cacheService.isEnabled()) {
+            cacheService.put(cacheKey, categories, categoriesTtlSeconds);
+        }
+        return categories;
     }
 
     @Transactional(readOnly = true)
@@ -176,6 +299,13 @@ public class ProductService {
             throw new ResourceNotFoundException("Product", "qrCode", qrCode);
         }
         return toResponse(opt.get());
+    }
+
+    private String normalizeSearchQuery(String query) {
+        if (query == null) {
+            return "";
+        }
+        return query.trim().toLowerCase().replaceAll("\\s+", " ");
     }
 
     private void validateUniqueness(ProductRequest request, Long excludeId) {
@@ -200,6 +330,20 @@ public class ProductService {
     }
 
     private ProductResponse toResponse(Product product) {
+        Long primaryImageId = null;
+        int imageCount = 0;
+
+        if (productImageRepository != null && product.getId() != null) {
+            imageCount = productImageRepository.countByProductIdAndApprovedTrue(product.getId());
+            if (imageCount > 0) {
+                Optional<ProductImage> primaryOpt = productImageRepository
+                        .findFirstByProductIdAndApprovedTrueOrderByIsPrimaryDescCreatedAtAsc(product.getId());
+                if (primaryOpt.isPresent()) {
+                    primaryImageId = primaryOpt.get().getId();
+                }
+            }
+        }
+
         return ProductResponse.builder()
                 .id(product.getId())
                 .name(product.getName())
@@ -212,6 +356,8 @@ public class ProductService {
                 .stockQuantity(product.getStockQuantity())
                 .unit(product.getUnit())
                 .imageUrl(product.getImageUrl())
+                .primaryImageId(primaryImageId)
+                .imageCount(imageCount)
                 .active(product.isActive())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())

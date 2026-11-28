@@ -1,5 +1,6 @@
 package com.store.service;
 
+import com.store.cache.CacheInvalidationService;
 import com.store.dto.*;
 import com.store.entity.Product;
 import com.store.entity.Sale;
@@ -14,6 +15,7 @@ import com.store.repository.ProductRepository;
 import com.store.repository.SaleRepository;
 import com.store.repository.StockMovementRepository;
 import com.store.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -39,14 +41,23 @@ public class SaleService {
     private final ProductRepository productRepository;
     private final StockMovementRepository stockMovementRepository;
     private final UserRepository userRepository;
+    private final CacheInvalidationService cacheInvalidationService;
     private final AtomicLong invoiceCounter = new AtomicLong(System.currentTimeMillis());
 
     public SaleService(SaleRepository saleRepository, ProductRepository productRepository,
                        StockMovementRepository stockMovementRepository, UserRepository userRepository) {
+        this(saleRepository, productRepository, stockMovementRepository, userRepository, null);
+    }
+
+    @Autowired
+    public SaleService(SaleRepository saleRepository, ProductRepository productRepository,
+                       StockMovementRepository stockMovementRepository, UserRepository userRepository,
+                       CacheInvalidationService cacheInvalidationService) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.userRepository = userRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
     }
 
     private String resolveCurrentEmployeeName() {
@@ -128,6 +139,15 @@ public class SaleService {
         sale.setStatus(SaleStatus.COMPLETED);
 
         Sale saved = saleRepository.save(sale);
+
+        if (cacheInvalidationService != null) {
+            List<Long> affectedIds = new ArrayList<Long>();
+            for (SaleItemRequest itemReq : request.getItems()) {
+                affectedIds.add(itemReq.getProductId());
+            }
+            cacheInvalidationService.evictSaleAfterCommit(affectedIds, LocalDate.now());
+        }
+
         return toResponse(saved);
     }
 

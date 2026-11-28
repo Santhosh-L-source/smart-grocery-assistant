@@ -26,6 +26,8 @@ public class ProductResponse {
     private BigDecimal stockQuantity;
     private Unit unit;
     private String imageUrl;
+    private Long primaryImageId;
+    private int imageCount;
     private boolean active;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

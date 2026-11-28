@@ -16,6 +16,10 @@ public class ProductImageResponse {
     private Long id;
     private Long productId;
     private String imagePath;
+    private String contentType;
+    private String source;
+    private boolean approved;
     private boolean isPrimary;
+    private String createdBy;
     private LocalDateTime createdAt;
 }

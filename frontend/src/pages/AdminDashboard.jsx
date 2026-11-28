@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import AuthImage from '../components/AuthImage';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -12,6 +13,52 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [pendingCorrections, setPendingCorrections] = useState([]);
+  const [calibrationReport, setCalibrationReport] = useState(null);
+  const [calibrating, setCalibrating] = useState(false);
+
+  const fetchPendingCorrections = useCallback(async () => {
+    try {
+      const res = await api.get('/recognition/corrections/pending');
+      setPendingCorrections(res.data?.data || []);
+    } catch {}
+  }, []);
+
+  const handleApproveCorrection = async (imageId) => {
+    try {
+      await api.post(`/recognition/corrections/${imageId}/approve`);
+      setSuccessMsg('Photo correction approved and added to recognition index.');
+      setTimeout(() => setSuccessMsg(''), 3000);
+      fetchPendingCorrections();
+      fetchAdminProducts();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to approve correction');
+    }
+  };
+
+  const handleRejectCorrection = async (imageId) => {
+    try {
+      await api.post(`/recognition/corrections/${imageId}/reject`);
+      setSuccessMsg('Photo correction rejected and removed.');
+      setTimeout(() => setSuccessMsg(''), 3000);
+      fetchPendingCorrections();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to reject correction');
+    }
+  };
+
+  const handleRunCalibration = async () => {
+    setCalibrating(true);
+    setError('');
+    try {
+      const res = await api.get('/recognition/calibration');
+      setCalibrationReport(res.data?.data || null);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to run calibration');
+    } finally {
+      setCalibrating(false);
+    }
+  };
 
   const fetchAdminProducts = useCallback(async () => {
     setLoading(true);
@@ -41,7 +88,8 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchAdminProducts();
-  }, [fetchAdminProducts]);
+    fetchPendingCorrections();
+  }, [fetchAdminProducts, fetchPendingCorrections]);
 
   const handleDeactivate = async (id, name) => {
     if (!window.confirm(`Deactivate "${name}"? It will be hidden from staff billing.`)) return;
@@ -188,16 +236,14 @@ export default function AdminDashboard() {
                 {products.map((p) => (
                   <div key={p.id} className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between gap-3 shadow-2xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      {p.imageUrl ? (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="w-12 h-12 object-cover rounded-lg border border-slate-200 bg-white flex-shrink-0"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                        />
-                      ) : (
-                        <div className="w-12 h-12 bg-white rounded-lg border border-slate-200 flex items-center justify-center text-xl flex-shrink-0 shadow-2xs">📦</div>
-                      )}
+                      <AuthImage
+                        imageId={p.primaryImageId}
+                        productId={p.id}
+                        fallbackUrl={p.imageUrl}
+                        size="thumb"
+                        alt={p.name}
+                        className="w-12 h-12 object-cover rounded-lg border border-slate-200 bg-white flex-shrink-0"
+                      />
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 text-sm truncate">{p.name}</div>
                         <div className="text-xs text-slate-500 font-medium">{p.unit}</div>
@@ -259,16 +305,14 @@ export default function AdminDashboard() {
                       <tr key={p.id} className="hover:bg-gray-50/80 transition-colors">
                         <td className="px-5 py-3.5 font-semibold text-gray-900">
                           <div className="flex items-center gap-3">
-                            {p.imageUrl ? (
-                              <img
-                                src={p.imageUrl}
-                                alt={p.name}
-                                className="w-10 h-10 object-cover rounded-lg border border-gray-200 bg-white flex-shrink-0"
-                                onError={(e) => { e.target.style.display = 'none'; }}
-                              />
-                            ) : (
-                              <div className="w-10 h-10 bg-gray-100 rounded-lg border border-gray-200 flex items-center justify-center text-base flex-shrink-0">📦</div>
-                            )}
+                            <AuthImage
+                              imageId={p.primaryImageId}
+                              productId={p.id}
+                              fallbackUrl={p.imageUrl}
+                              size="thumb"
+                              alt={p.name}
+                              className="w-10 h-10 object-cover rounded-lg border border-gray-200 bg-white flex-shrink-0"
+                            />
                             <span>{p.name}</span>
                           </div>
                         </td>
@@ -343,6 +387,121 @@ export default function AdminDashboard() {
                 Next
               </button>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Pending Photo Corrections Section */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">
+              Pending photo corrections ({pendingCorrections.length})
+            </h2>
+            <p className="text-xs text-gray-500">
+              Review staff-submitted product photos before enabling them for recognition matching.
+            </p>
+          </div>
+        </div>
+
+        {pendingCorrections.length === 0 ? (
+          <div className="p-6 text-center text-xs text-gray-500 bg-gray-50 rounded-lg border border-gray-100">
+            No pending photo corrections.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pendingCorrections.map((corr) => (
+              <div
+                key={corr.imageId}
+                className="border border-gray-200 rounded-xl p-3.5 bg-slate-50 flex flex-col gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <AuthImage
+                    imageId={corr.imageId}
+                    size="thumb"
+                    alt={corr.productName}
+                    className="w-16 h-16 object-cover rounded-lg border border-gray-300 bg-white flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-gray-900 truncate">{corr.productName}</div>
+                    <div className="text-xs text-gray-500">
+                      Submitted by: {corr.submittedBy || 'Staff'}
+                    </div>
+                    <div className="text-[11px] text-gray-400">
+                      {corr.createdAt ? new Date(corr.createdAt).toLocaleString() : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleApproveCorrection(corr.imageId)}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 rounded-lg text-xs font-bold"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectCorrection(corr.imageId)}
+                    className="flex-1 bg-red-600 hover:bg-red-700 text-white py-1.5 rounded-lg text-xs font-bold"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Recognition Calibration Section */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Recognition Calibration</h2>
+            <p className="text-xs text-gray-500">
+              Hold-out validation across enrolled photos. Calibrate with your own products.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRunCalibration}
+            disabled={calibrating}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
+          >
+            {calibrating ? 'Running Hold-Out Test...' : 'Run Calibration'}
+          </button>
+        </div>
+
+        {calibrationReport && (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="text-slate-500">Top-1 Accuracy</div>
+                <div className="text-lg font-extrabold text-emerald-700">
+                  {(calibrationReport.top1Accuracy * 100).toFixed(1)}%
+                </div>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="text-slate-500">Same-Product Avg</div>
+                <div className="text-lg font-extrabold text-slate-900">
+                  {calibrationReport.averageSameProductSimilarity.toFixed(3)}
+                </div>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="text-slate-500">Recommended HIGH</div>
+                <div className="text-lg font-extrabold text-indigo-700">
+                  {calibrationReport.recommendedHighThreshold.toFixed(2)}
+                </div>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="text-slate-500">Recommended LOW</div>
+                <div className="text-lg font-extrabold text-amber-700">
+                  {calibrationReport.recommendedLowThreshold.toFixed(2)}
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500 italic">{calibrationReport.note}</p>
           </div>
         )}
       </div>

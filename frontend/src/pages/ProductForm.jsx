@@ -1,8 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import api from '../services/api';
+import AuthImage, { clearAuthImageCache } from '../components/AuthImage';
 import { BackgroundNoiseReducer } from '../utils/audioFilter';
 import { compressImage } from '../utils/imageHelper';
+import {
+  CLIP_MODEL_NAME,
+  loadClipModel,
+  drawSourceToCanvas,
+  generateAugmentedCanvases,
+  computeClipEmbeddingFromCanvas,
+} from '../utils/clipModel';
 
 const UNITS = ['PIECE', 'KG', 'GRAM', 'LITER', 'ML', 'PACK', 'DOZEN'];
 
@@ -36,6 +44,9 @@ export default function ProductForm() {
 
   const [form, setForm] = useState(emptyForm);
   const [referenceImages, setReferenceImages] = useState([]);
+  const [stagedPhotos, setStagedPhotos] = useState([]); // [{ id, previewUrl, file }]
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(isEdit);
   const [error, setError] = useState('');
@@ -134,15 +145,24 @@ export default function ProductForm() {
   const capturePhoto = async (forAdditional = false) => {
     if (!videoRef.current) return;
     try {
-      const compressedDataUrl = await compressImage(videoRef.current, 360, 360, 0.8);
+      const compressedDataUrl = await compressImage(videoRef.current, 512, 512, 0.85);
       stopCamera();
 
-      if (forAdditional && isEdit) {
-        await api.post(`/products/${id}/images`, { imageBase64: compressedDataUrl, isPrimary: false });
-        const imgRes = await api.get(`/products/${id}/images`);
-        setReferenceImages(imgRes.data.data || []);
+      const resp = await fetch(compressedDataUrl);
+      const blob = await resp.blob();
+      const file = new File([blob], `capture-${Date.now()}.jpg`, { type: 'image/jpeg' });
+
+      if (forAdditional || isEdit) {
+        setStagedPhotos((prev) => [
+          ...prev,
+          { id: `staged-${Date.now()}-${Math.random()}`, previewUrl: compressedDataUrl, file },
+        ]);
       } else {
         setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+        setStagedPhotos((prev) => [
+          ...prev,
+          { id: `staged-${Date.now()}-${Math.random()}`, previewUrl: compressedDataUrl, file },
+        ]);
       }
     } catch {
       setError('Failed to capture photo from camera.');
@@ -150,21 +170,92 @@ export default function ProductForm() {
   };
 
   const handleFileUpload = async (e, forAdditional = false) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     try {
-      const compressedDataUrl = await compressImage(file, 360, 360, 0.8);
-      if (forAdditional && isEdit) {
-        await api.post(`/products/${id}/images`, { imageBase64: compressedDataUrl, isPrimary: false });
-        const imgRes = await api.get(`/products/${id}/images`);
-        setReferenceImages(imgRes.data.data || []);
-      } else {
-        setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+      for (const file of files) {
+        const previewUrl = URL.createObjectURL(file);
+        setStagedPhotos((prev) => [
+          ...prev,
+          { id: `staged-${Date.now()}-${Math.random()}`, previewUrl, file },
+        ]);
+        if (!forAdditional && !form.imageUrl) {
+          const compressedDataUrl = await compressImage(file, 360, 360, 0.8);
+          setForm((prev) => ({ ...prev, imageUrl: compressedDataUrl }));
+        }
       }
     } catch {
       setError('Failed to process image file.');
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const removeStagedPhoto = (stagedId) => {
+    setStagedPhotos((prev) => {
+      const target = prev.find((p) => p.id === stagedId);
+      if (target?.previewUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((p) => p.id !== stagedId);
+    });
+  };
+
+  const enrollStagedPhotos = async (targetProductId) => {
+    if (stagedPhotos.length === 0) return;
+    setUploadingPhotos(true);
+    setUploadProgress('Loading model...');
+    try {
+      await loadClipModel((msg) => setUploadProgress(msg));
+
+      for (let i = 0; i < stagedPhotos.length; i++) {
+        const item = stagedPhotos[i];
+        setUploadProgress(`Generating 5 CLIP variants for photo ${i + 1}/${stagedPhotos.length}...`);
+
+        const img = new Image();
+        img.src = item.previewUrl;
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+        });
+
+        const baseCanvas = drawSourceToCanvas(img, 384);
+        const variants = generateAugmentedCanvases(baseCanvas);
+        const embeddings = [];
+        for (const v of variants) {
+          const vec = await computeClipEmbeddingFromCanvas(v.canvas);
+          embeddings.push({ variant: v.variant, vector: vec });
+        }
+
+        setUploadProgress(`Uploading photo ${i + 1}/${stagedPhotos.length}...`);
+        const formData = new FormData();
+        formData.append('file', item.file);
+        formData.append('embeddings', JSON.stringify(embeddings));
+        formData.append('model', CLIP_MODEL_NAME);
+        formData.append('isPrimary', String(referenceImages.length === 0 && i === 0));
+
+        await api.post(`/products/${targetProductId}/images`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+      }
+
+      setStagedPhotos([]);
+      const imgRes = await api.get(`/products/${targetProductId}/images`);
+      setReferenceImages(imgRes.data.data || []);
+      setUploadProgress('');
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleDeleteEnrolledImage = async (imageId) => {
+    if (!isEdit || !window.confirm('Delete this enrolled photo?')) return;
+    try {
+      await api.delete(`/products/${id}/images/${imageId}`);
+      clearAuthImageCache(imageId);
+      setReferenceImages((prev) => prev.filter((img) => img.id !== imageId));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete photo.');
     }
   };
 
@@ -282,10 +373,15 @@ export default function ProductForm() {
     };
 
     try {
+      let savedProductId = id;
       if (isEdit) {
         await api.put(`/products/${id}`, payload);
       } else {
-        await api.post('/products', payload);
+        const created = await api.post('/products', payload);
+        savedProductId = created.data?.data?.id;
+      }
+      if (savedProductId && stagedPhotos.length > 0) {
+        await enrollStagedPhotos(savedProductId);
       }
       navigate('/products');
     } catch (err) {
@@ -438,40 +534,57 @@ export default function ProductForm() {
             </select>
           </div>
 
-          {/* Product Image Registration & Camera Snapshot */}
-          <div className="md:col-span-2 pt-2 border-t border-gray-100">
-            <label className="block text-sm font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
-              <span>Product Image / Visual Reference</span>
-              <span className="text-xs text-indigo-600 font-normal">AI Recognition Ready</span>
-            </label>
+          {/* Add photos & CLIP Enrollment Section */}
+          <div className="md:col-span-2 pt-3 border-t border-gray-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <label className="block text-sm font-semibold text-gray-800">
+                  Add photos ({referenceImages.length} enrolled / max 10)
+                </label>
+                <p className="text-[11px] text-gray-500">
+                  Generates 5 CLIP variants (original, dark, blur, rotate, zoom) per photo.
+                </p>
+              </div>
+              <span
+                className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
+                  referenceImages.length >= 3
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {referenceImages.length >= 3
+                  ? 'Ready for photo scanning'
+                  : 'Not ready for photo scanning'}
+              </span>
+            </div>
 
-            {/* Hidden file inputs */}
             <input
               type="file"
               ref={fileInputRef}
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
               className="hidden"
               onChange={(e) => handleFileUpload(e, false)}
             />
             <input
               type="file"
               ref={extraFileInputRef}
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
               className="hidden"
               onChange={(e) => handleFileUpload(e, true)}
             />
 
-            {/* Live Camera Viewport if active */}
             {cameraActive && (
-              <div className="mb-4 bg-gray-900 rounded-lg p-3 text-center border border-gray-700 shadow-inner">
+              <div className="bg-gray-900 rounded-lg p-3 text-center border border-gray-700">
                 <video ref={videoRef} autoPlay playsInline className="w-full max-h-64 object-contain rounded mx-auto" />
                 <div className="flex justify-center gap-2 mt-3">
                   <button
                     type="button"
-                    onClick={() => capturePhoto(false)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow flex items-center gap-1.5"
+                    onClick={() => capturePhoto(true)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold"
                   >
-                    <span>📸</span> Capture Photo
+                    📸 Capture Photo
                   </button>
                   <button
                     type="button"
@@ -484,78 +597,101 @@ export default function ProductForm() {
               </div>
             )}
 
-            {/* Image Preview & Upload Controls */}
-            {form.imageUrl ? (
-              <div className="flex items-center gap-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                <img
-                  src={form.imageUrl}
-                  alt="Product preview"
-                  className="w-20 h-20 object-cover rounded-lg border border-gray-300 shadow-sm bg-white"
-                />
-                <div className="space-y-1 text-sm">
-                  <p className="font-semibold text-gray-800 text-xs">Primary Reference Image Active</p>
-                  <p className="text-xs text-gray-500">Embedded for AI camera product recognition.</p>
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setForm((prev) => ({ ...prev, imageUrl: '' }))}
-                      className="text-xs text-red-600 hover:text-red-800 font-medium"
-                    >
-                      ✕ Remove Photo
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={startCamera}
+                className="inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-lg text-xs font-semibold"
+              >
+                <span>📷</span> Capture photo
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 px-3.5 py-2 rounded-lg text-xs font-semibold"
+              >
+                <span>📁</span> Upload photo
+              </button>
+              {isEdit && stagedPhotos.length > 0 && (
                 <button
                   type="button"
-                  onClick={startCamera}
-                  className="inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors"
+                  disabled={uploadingPhotos}
+                  onClick={() => enrollStagedPhotos(id)}
+                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
                 >
-                  <span>📷</span> Snap Photo with Camera
+                  {uploadingPhotos ? 'Uploading...' : `⬆️ Upload ${stagedPhotos.length} Staged Photo(s)`}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors"
-                >
-                  <span>📁</span> Upload Product Image
-                </button>
+              )}
+            </div>
+
+            {uploadProgress && (
+              <div className="p-2.5 bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg text-xs font-semibold animate-pulse">
+                {uploadProgress}
               </div>
             )}
 
-            {/* Multiple Reference Images Section (when editing) */}
-            {isEdit && (
-              <div className="mt-4 pt-3 border-t border-gray-100">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-gray-700">
-                    Additional Reference Angles &amp; Lighting ({referenceImages.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => extraFileInputRef.current?.click()}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
-                  >
-                    + Add Reference Angle
-                  </button>
+            {/* Staged Photos Preview before upload */}
+            {stagedPhotos.length > 0 && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                <div className="text-xs font-bold text-slate-700">
+                  Staged Photos Ready for Upload ({stagedPhotos.length})
                 </div>
-                {referenceImages.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {referenceImages.map((refImg) => (
-                      <div key={refImg.id} className="relative group">
-                        <img
-                          src={refImg.imagePath}
-                          alt="Ref angle"
-                          className="w-14 h-14 object-cover rounded border border-gray-200 bg-white"
-                        />
-                        {refImg.isPrimary && (
-                          <span className="absolute bottom-0 left-0 right-0 bg-emerald-600 text-[9px] text-white text-center">Primary</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {stagedPhotos.map((sp) => (
+                    <div key={sp.id} className="relative">
+                      <img
+                        src={sp.previewUrl}
+                        alt="Staged preview"
+                        className="w-16 h-16 object-cover rounded-lg border border-slate-300 bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeStagedPhoto(sp.id)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow"
+                        title="Delete before upload"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Enrolled Photos from PostgreSQL */}
+            {referenceImages.length > 0 && (
+              <div className="pt-2 border-t border-gray-100 space-y-2">
+                <div className="text-xs font-semibold text-gray-700">
+                  Enrolled Photos ({referenceImages.length})
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {referenceImages.map((refImg) => (
+                    <div key={refImg.id} className="relative group">
+                      <AuthImage
+                        imageId={refImg.id}
+                        fallbackUrl={refImg.imagePath}
+                        size="thumb"
+                        alt="Enrolled photo"
+                        className="w-16 h-16 object-cover rounded-lg border border-gray-200 bg-white"
+                      />
+                      {refImg.isPrimary && (
+                        <span className="absolute bottom-0 left-0 right-0 bg-emerald-600 text-[9px] text-white text-center rounded-b-lg">
+                          Primary
+                        </span>
+                      )}
+                      {isEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEnrolledImage(refImg.id)}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow"
+                          title="Delete enrolled photo"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>

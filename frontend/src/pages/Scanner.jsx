@@ -3,6 +3,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api, { getApiBaseUrl, switchToUsbMode, switchToWifiMode } from '../services/api';
+import AuthImage from '../components/AuthImage';
 import { compressImage } from '../utils/imageHelper';
 
 export default function Scanner() {
@@ -498,11 +499,14 @@ export default function Scanner() {
                     className="w-full text-left p-3 bg-white hover:bg-amber-100/60 border border-amber-200 rounded-lg transition-all flex items-center justify-between"
                   >
                     <div className="flex items-center gap-3">
-                      {cand.imageUrl ? (
-                        <img src={cand.imageUrl} alt={cand.name} className="w-12 h-12 object-cover rounded border" />
-                      ) : (
-                        <div className="w-12 h-12 bg-gray-100 rounded flex items-center justify-center text-lg">📦</div>
-                      )}
+                      <AuthImage
+                        imageId={cand.primaryImageId}
+                        productId={cand.productId}
+                        fallbackUrl={cand.imageUrl}
+                        size="thumb"
+                        alt={cand.name}
+                        className="w-12 h-12 object-cover rounded border flex-shrink-0"
+                      />
                       <div>
                         <div className="font-bold text-gray-900 text-sm">{cand.name}</div>
                         <div className="text-xs text-gray-500">
@@ -524,17 +528,14 @@ export default function Scanner() {
           {selectedProduct && (
             <div className="space-y-5 animate-fadeIn">
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex gap-4 items-center">
-                {selectedProduct.imageUrl ? (
-                  <img
-                    src={selectedProduct.imageUrl}
-                    alt={selectedProduct.name}
-                    className="w-24 h-24 object-cover rounded-lg border border-gray-200 bg-white shadow-sm flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-24 h-24 bg-gray-100 rounded-lg border flex items-center justify-center text-3xl flex-shrink-0">
-                    🛒
-                  </div>
-                )}
+                <AuthImage
+                  imageId={selectedProduct.primaryImageId}
+                  productId={selectedProduct.productId}
+                  fallbackUrl={selectedProduct.imageUrl}
+                  size="thumb"
+                  alt={selectedProduct.name}
+                  className="w-24 h-24 object-cover rounded-lg border border-gray-200 bg-white shadow-sm flex-shrink-0"
+                />
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-gray-900 text-lg">{selectedProduct.name}</h3>

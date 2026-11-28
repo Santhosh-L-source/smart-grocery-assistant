@@ -11,12 +11,29 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
   jackson:
     serialization:
       write-dates-as-timestamps: false
 
 server:
   port: 0
+
+store:
+  recognition:
+    high: 0.85
+    low: 0.65
+    ocr-boost: 0.05
+    model: Xenova/clip-vit-base-patch32
+  redis:
+    enabled: false
+  cache:
+    ttl:
+      products-seconds: 300
+      product-search-seconds: 120
+      categories-seconds: 1800
+      dashboard-summary-seconds: 30
 
 app:
   jwt:

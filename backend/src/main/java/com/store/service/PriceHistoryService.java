@@ -1,5 +1,6 @@
 package com.store.service;
 
+import com.store.cache.CacheInvalidationService;
 import com.store.dto.PriceHistoryResponse;
 import com.store.dto.PriceUpdateRequest;
 import com.store.dto.ProductResponse;
@@ -11,6 +12,7 @@ import com.store.exception.ResourceNotFoundException;
 import com.store.repository.PriceHistoryRepository;
 import com.store.repository.ProductRepository;
 import com.store.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -28,13 +30,23 @@ public class PriceHistoryService {
     private final PriceHistoryRepository priceHistoryRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final CacheInvalidationService cacheInvalidationService;
 
     public PriceHistoryService(PriceHistoryRepository priceHistoryRepository,
                                ProductRepository productRepository,
                                UserRepository userRepository) {
+        this(priceHistoryRepository, productRepository, userRepository, null);
+    }
+
+    @Autowired
+    public PriceHistoryService(PriceHistoryRepository priceHistoryRepository,
+                               ProductRepository productRepository,
+                               UserRepository userRepository,
+                               CacheInvalidationService cacheInvalidationService) {
         this.priceHistoryRepository = priceHistoryRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
     }
 
     @Transactional
@@ -75,6 +87,10 @@ public class PriceHistoryService {
 
         product.setSellingPrice(request.getNewPrice());
         productRepository.save(product);
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.evictProductAfterCommit(product.getId());
+        }
 
         return toProductResponse(product);
     }

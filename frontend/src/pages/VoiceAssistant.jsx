@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { BackgroundNoiseReducer } from '../utils/audioFilter';
+
 
 const LANGUAGES = [
   { code: 'en-IN', label: 'English (India)' },
@@ -37,9 +37,7 @@ export default function VoiceAssistant() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [language, setLanguage] = useState('en-IN');
-  const [noiseReductionActive, setNoiseReductionActive] = useState(true);
   const recognitionRef = useRef(null);
-  const noiseReducerRef = useRef(new BackgroundNoiseReducer());
 
   useEffect(() => {
     return () => {
@@ -56,13 +54,6 @@ export default function VoiceAssistant() {
     if (!SpeechRecognition) {
       setError('Speech recognition is not supported in this browser. Use the text input below.');
       return;
-    }
-
-    try {
-      await noiseReducerRef.current.start();
-      setNoiseReductionActive(true);
-    } catch (err) {
-      console.warn('Noise reducer warning:', err);
     }
 
     const recognition = new SpeechRecognition();
@@ -102,7 +93,6 @@ export default function VoiceAssistant() {
       try { recognitionRef.current.stop(); } catch {}
       recognitionRef.current = null;
     }
-    noiseReducerRef.current.stop();
     setListening(false);
   };
 
@@ -223,10 +213,6 @@ export default function VoiceAssistant() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Voice Assistant</h1>
-        <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full text-xs font-medium text-emerald-700">
-          <span>🔇</span>
-          <span>Background Noise Reducer Active (DSP)</span>
-        </div>
       </div>
 
       {success && (
@@ -250,12 +236,6 @@ export default function VoiceAssistant() {
                   ))}
                 </select>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-gray-500 block mb-1">Noise Filter</span>
-                <span className="text-xs bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md border font-medium">
-                  {noiseReductionActive ? '✓ 150-3500Hz Bandpass' : 'Off'}
-                </span>
-              </div>
             </div>
             <div className="text-center">
               <button
@@ -270,7 +250,7 @@ export default function VoiceAssistant() {
                 🎤
               </button>
               <p className="mt-3 text-sm text-gray-500">
-                {listening ? 'Listening with noise reduction... Speak now' : 'Click to start speaking'}
+                {listening ? 'Listening... Speak now' : 'Click to start speaking'}
               </p>
             </div>
             {transcript && (

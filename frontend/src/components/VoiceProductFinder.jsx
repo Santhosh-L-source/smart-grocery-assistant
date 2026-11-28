@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import api from '../services/api';
 import AuthImage from './AuthImage';
-import { BackgroundNoiseReducer } from '../utils/audioFilter';
+
 
 const LANGUAGES = [
   { code: 'en-IN', label: 'English (en-IN)' },
@@ -18,7 +18,6 @@ export default function VoiceProductFinder({ onAddToBill }) {
   const [error, setError] = useState('');
 
   const recognitionRef = useRef(null);
-  const noiseReducerRef = useRef(new BackgroundNoiseReducer());
 
   useEffect(() => {
     return () => {
@@ -33,7 +32,6 @@ export default function VoiceProductFinder({ onAddToBill }) {
       } catch {}
       recognitionRef.current = null;
     }
-    noiseReducerRef.current.stop();
     setListening(false);
   };
 
@@ -44,12 +42,6 @@ export default function VoiceProductFinder({ onAddToBill }) {
     if (!SpeechRecognition) {
       setError('Speech recognition is not supported in this browser. Type a product name below instead.');
       return;
-    }
-
-    try {
-      await noiseReducerRef.current.start();
-    } catch {
-      // Non-fatal if audio context unavailable
     }
 
     const recognition = new SpeechRecognition();

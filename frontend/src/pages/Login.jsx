@@ -137,7 +137,7 @@ export default function Login() {
                 type="text"
                 value={serverUrl}
                 onChange={(e) => setServerUrl(e.target.value)}
-                placeholder="https://smart-store-app.onrender.com"
+                placeholder="https://smart-store-app-wdrz.onrender.com"
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono outline-none focus:ring-1 focus:ring-emerald-500"
               />
               <div className="flex gap-2">

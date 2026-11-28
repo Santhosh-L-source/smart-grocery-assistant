@@ -14,16 +14,21 @@ export const isMobileApp = () => {
   );
 };
 
-export const DEFAULT_CLOUD_API_URL = 'https://smart-store-app.onrender.com/api';
+export const DEFAULT_CLOUD_API_URL = 'https://smart-store-app-wdrz.onrender.com/api';
 
 export const getApiBaseUrl = () => {
   const savedUrl = localStorage.getItem('smart_store_api_url');
   if (savedUrl && savedUrl.trim()) {
-    let url = savedUrl.trim().replace(/\/$/, '');
-    if (!url.endsWith('/api')) {
-      url += '/api';
+    // Automatically clear legacy local USB/Wi-Fi IPs in favor of deployed Render cloud URL
+    if (savedUrl.includes('10.13.29.221') || savedUrl.includes('127.0.0.1') || savedUrl.includes('localhost:8080')) {
+      localStorage.removeItem('smart_store_api_url');
+    } else {
+      let url = savedUrl.trim().replace(/\/$/, '');
+      if (!url.endsWith('/api')) {
+        url += '/api';
+      }
+      return url;
     }
-    return url;
   }
 
   if (import.meta.env.VITE_API_BASE_URL && import.meta.env.VITE_API_BASE_URL !== '/api') {

@@ -54,8 +54,9 @@ export default function ScanAndBill() {
   const streamRef = useRef(null);
   const qualityTimerRef = useRef(null);
   const stableFramesRef = useRef(0);
+  const ocrWorkerRef = useRef(null);
 
-  // Load CLIP model once on mount & start camera automatically
+  // Load CLIP model & Tesseract OCR worker once on mount, and start camera automatically
   useEffect(() => {
     let mounted = true;
     loadClipModel((msg) => {
@@ -68,11 +69,25 @@ export default function ScanAndBill() {
         if (mounted) setModelStatus('Model load failed (check network)');
       });
 
+    Tesseract.createWorker('eng')
+      .then((worker) => {
+        if (mounted) {
+          ocrWorkerRef.current = worker;
+        } else {
+          worker.terminate();
+        }
+      })
+      .catch(() => {});
+
     startCamera();
 
     return () => {
       mounted = false;
       stopCamera();
+      if (ocrWorkerRef.current) {
+        ocrWorkerRef.current.terminate().catch(() => {});
+        ocrWorkerRef.current = null;
+      }
     };
   }, []);
 
@@ -219,16 +234,18 @@ export default function ScanAndBill() {
         frameVectors.push(vec);
       }
 
-      // 4. Start Tesseract OCR on sharpest frame in background (non-blocking)
+      // 4. Start Tesseract OCR on sharpest frame using preloaded worker (non-blocking)
       setOcrStatus('Reading label text (OCR)...');
-      const ocrPromise = Tesseract.recognize(sharpest.canvas, 'eng')
+      const ocrPromise = (ocrWorkerRef.current
+        ? ocrWorkerRef.current.recognize(sharpest.canvas)
+        : Tesseract.recognize(sharpest.canvas, 'eng')
+      )
         .then((res) => res?.data?.text || '')
         .catch(() => '');
 
-      // Race OCR with a short window or await both cleanly while keeping UI responsive
       const ocrText = await Promise.race([
         ocrPromise,
-        new Promise((resolve) => setTimeout(() => resolve(''), 2500)),
+        new Promise((resolve) => setTimeout(() => resolve(''), 3500)),
       ]);
       setOcrStatus(ocrText ? `OCR: "${ocrText.trim().slice(0, 40)}"` : '');
 

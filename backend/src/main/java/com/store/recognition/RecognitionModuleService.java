@@ -256,14 +256,18 @@ public class RecognitionModuleService {
         Map<Long, List<Double>> productFrameScores = new HashMap<Long, List<Double>>();
 
         for (float[] vec : frameVectors) {
-            List<VectorSearchRepository.EmbeddingMatchRow> top5 =
-                    vectorSearchRepository.findTopMatchesForFrame(vec, resolvedModel, 5);
+            // Fetch top 15 nearest approved embeddings so multiple variants of one product do not crowd out other candidate products
+            List<VectorSearchRepository.EmbeddingMatchRow> nearest =
+                    vectorSearchRepository.findTopMatchesForFrame(vec, resolvedModel, 15);
 
             Map<Long, Double> frameBestByProduct = new HashMap<Long, Double>();
-            for (VectorSearchRepository.EmbeddingMatchRow row : top5) {
+            for (VectorSearchRepository.EmbeddingMatchRow row : nearest) {
                 Double prev = frameBestByProduct.get(row.getProductId());
                 if (prev == null || row.getSimilarity() > prev) {
                     frameBestByProduct.put(row.getProductId(), row.getSimilarity());
+                }
+                if (frameBestByProduct.size() >= 5 && !frameBestByProduct.containsKey(row.getProductId())) {
+                    continue;
                 }
             }
 
@@ -312,6 +316,13 @@ public class RecognitionModuleService {
                         && ocrNormalized.contains(product.getBrand().toLowerCase().trim());
                 if (nameMatch || brandMatch) {
                     avgScore = Math.min(1.0, avgScore + ocrBoost);
+                }
+                // Price token tie-breaker when multiple variants share the same product name (e.g. ₹3 vs ₹5 pack)
+                if (product.getSellingPrice() != null) {
+                    String priceInt = String.valueOf(product.getSellingPrice().intValue());
+                    if (ocrNormalized.matches(".*(?:₹|rs\\.?|\\b)" + priceInt + "(?:\\b|\\.00).*")) {
+                        avgScore = Math.min(1.0, avgScore + 0.03);
+                    }
                 }
             }
 

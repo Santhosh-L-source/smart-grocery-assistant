@@ -37,23 +37,69 @@ export default function VoiceAssistant() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [language, setLanguage] = useState('en-IN');
+  const [noiseReduction, setNoiseReduction] = useState(true);
+  const [cleanedAudioUrl, setCleanedAudioUrl] = useState(null);
+  const [recording, setRecording] = useState(false);
   const recognitionRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
 
   useEffect(() => {
     return () => {
       stopListening();
+      if (cleanedAudioUrl) URL.revokeObjectURL(cleanedAudioUrl);
     };
   }, []);
+
+  const sendForNoiseReduction = async (audioBlob) => {
+    try {
+      const formData = new FormData();
+      formData.append('file', audioBlob, 'recording.wav');
+      const res = await api.post('/voice/reduce-noise', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        responseType: 'blob',
+      });
+      if (cleanedAudioUrl) URL.revokeObjectURL(cleanedAudioUrl);
+      const url = URL.createObjectURL(res.data);
+      setCleanedAudioUrl(url);
+    } catch {
+      // Non-critical — transcript still works without cleaned audio
+    }
+  };
 
   const startListening = async () => {
     setError('');
     setSuccess('');
     setParseResult(null);
+    setCleanedAudioUrl(null);
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setError('Speech recognition is not supported in this browser. Use the text input below.');
       return;
+    }
+
+    if (noiseReduction) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mediaRecorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunksRef.current.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          if (audioChunksRef.current.length > 0) {
+            const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+            sendForNoiseReduction(blob);
+          }
+        };
+        mediaRecorder.start();
+        mediaRecorderRef.current = mediaRecorder;
+        setRecording(true);
+      } catch {
+        // If mic access fails here, SpeechRecognition will handle the error
+      }
     }
 
     const recognition = new SpeechRecognition();
@@ -93,6 +139,11 @@ export default function VoiceAssistant() {
       try { recognitionRef.current.stop(); } catch {}
       recognitionRef.current = null;
     }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try { mediaRecorderRef.current.stop(); } catch {}
+      mediaRecorderRef.current = null;
+    }
+    setRecording(false);
     setListening(false);
   };
 
@@ -213,6 +264,14 @@ export default function VoiceAssistant() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Voice Assistant</h1>
+        <label className="flex items-center gap-2 cursor-pointer select-none">
+          <span className="text-xs font-medium text-gray-600">Server Noise Reduction</span>
+          <div className="relative">
+            <input type="checkbox" checked={noiseReduction} onChange={(e) => setNoiseReduction(e.target.checked)} className="sr-only peer" />
+            <div className="w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-emerald-500 transition-colors" />
+            <div className="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition-transform" />
+          </div>
+        </label>
       </div>
 
       {success && (
@@ -250,13 +309,19 @@ export default function VoiceAssistant() {
                 🎤
               </button>
               <p className="mt-3 text-sm text-gray-500">
-                {listening ? 'Listening... Speak now' : 'Click to start speaking'}
+                {listening ? (recording ? 'Listening (recording for server noise reduction)...' : 'Listening... Speak now') : 'Click to start speaking'}
               </p>
             </div>
             {transcript && (
               <div className="mt-4 p-3 bg-gray-50 rounded-lg">
                 <p className="text-xs text-gray-500 mb-1">Heard:</p>
                 <p className="text-sm text-gray-800 font-medium">&ldquo;{transcript}&rdquo;</p>
+              </div>
+            )}
+            {cleanedAudioUrl && (
+              <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                <p className="text-xs text-emerald-700 font-medium mb-2">Cleaned Audio (150–3500 Hz bandpass + noise gate):</p>
+                <audio controls src={cleanedAudioUrl} className="w-full h-8" />
               </div>
             )}
           </div>

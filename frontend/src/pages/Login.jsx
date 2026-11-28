@@ -90,11 +90,10 @@ export default function Login() {
           <button
             type="button"
             onClick={handleSelectUsb}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              isUsbActive
-                ? 'bg-white text-emerald-700 shadow-sm border border-emerald-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${isUsbActive
+              ? 'bg-white text-emerald-700 shadow-sm border border-emerald-200'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             <span>🔌</span>
             <span>USB Cable</span>
@@ -102,11 +101,10 @@ export default function Login() {
           <button
             type="button"
             onClick={handleSelectWifi}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              !isUsbActive
-                ? 'bg-white text-emerald-700 shadow-sm border border-emerald-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${!isUsbActive
+              ? 'bg-white text-emerald-700 shadow-sm border border-emerald-200'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             <span>📶</span>
             <span>Wi-Fi (LAN)</span>

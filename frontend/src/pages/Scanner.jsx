@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api, { getApiBaseUrl, switchToUsbMode, switchToWifiMode } from '../services/api';
+import api, { getApiBaseUrl } from '../services/api';
 import AuthImage from '../components/AuthImage';
 import { compressImage } from '../utils/imageHelper';
 
@@ -34,22 +34,7 @@ export default function Scanner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notification, setNotification] = useState('');
-  const [currentEndpoint, setCurrentEndpoint] = useState(getApiBaseUrl());
   const html5QrRef = useRef(null);
-
-  const isUsb = currentEndpoint.includes('localhost') || currentEndpoint.includes('127.0.0.1');
-
-  const handleToggleEndpoint = () => {
-    if (isUsb) {
-      switchToWifiMode();
-      setCurrentEndpoint(getApiBaseUrl());
-      setError('');
-    } else {
-      switchToUsbMode();
-      setCurrentEndpoint(getApiBaseUrl());
-      setError('');
-    }
-  };
 
   // Start Camera for AI Image Recognition on mount
   useEffect(() => {
@@ -122,7 +107,7 @@ export default function Scanner() {
       }
     } catch (err) {
       const errMsg = err.response?.data?.message || err.message || 'Failed to process image recognition.';
-      setError(`${errMsg} (${getApiBaseUrl()}). Tap Server pill above to switch USB / Wi-Fi.`);
+      setError(`${errMsg} (${getApiBaseUrl()})`);
     } finally {
       setRecognizing(false);
     }
@@ -272,17 +257,6 @@ export default function Scanner() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">AI Product Scanner</h1>
-            <button
-              type="button"
-              onClick={handleToggleEndpoint}
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border transition-all ${
-                isUsb
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
-              }`}
-            >
-              {isUsb ? '🔌 USB' : '📶 Wi-Fi'} (tap)
-            </button>
           </div>
           <p className="text-slate-500 text-xs mt-0.5">
             Scan product using camera to instantly retrieve catalog price &amp; stock.

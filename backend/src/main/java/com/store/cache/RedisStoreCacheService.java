@@ -25,7 +25,15 @@ public class RedisStoreCacheService implements StoreCacheService {
             ObjectProvider<StringRedisTemplate> redisTemplateProvider,
             ObjectMapper objectMapper,
             @Value("${store.redis.enabled:true}") boolean redisEnabled) {
-        this.redisTemplate = redisTemplateProvider.getIfAvailable();
+        StringRedisTemplate tpl = null;
+        if (redisEnabled) {
+            try {
+                tpl = redisTemplateProvider.getIfAvailable();
+            } catch (Exception ex) {
+                log.warn("Redis template unavailable, caching disabled with PostgreSQL fallback: {}", ex.getMessage());
+            }
+        }
+        this.redisTemplate = tpl;
         this.objectMapper = objectMapper;
         this.redisEnabled = redisEnabled;
     }

@@ -316,7 +316,9 @@ public class RecognitionModuleService {
             }
         }
 
+        // Phase 1: Compute raw visual scores for all candidates
         List<RecognitionMatchProductDto> candidates = new ArrayList<RecognitionMatchProductDto>();
+        Map<Long, Double> rawVisualScores = new HashMap<Long, Double>();
         for (Map.Entry<Long, List<Double>> entry : productFrameScores.entrySet()) {
             Long productId = entry.getKey();
             Product product = productMap.get(productId);
@@ -329,22 +331,7 @@ public class RecognitionModuleService {
                 sum += s;
             }
             double avgScore = sum / totalFrames;
-
-            if (!ocrNormalized.isEmpty()) {
-                boolean nameMatch = product.getName() != null
-                        && ocrNormalized.contains(product.getName().toLowerCase().trim());
-                boolean brandMatch = product.getBrand() != null && !product.getBrand().trim().isEmpty()
-                        && ocrNormalized.contains(product.getBrand().toLowerCase().trim());
-                if (nameMatch || brandMatch) {
-                    avgScore = Math.min(1.0, avgScore + ocrBoost);
-                }
-                if (product.getSellingPrice() != null) {
-                    String priceInt = String.valueOf(product.getSellingPrice().intValue());
-                    if (ocrNormalized.matches(".*(?:₹|rs\\.?|\\b)" + priceInt + "(?:\\b|\\.00).*")) {
-                        avgScore = Math.min(1.0, avgScore + 0.03);
-                    }
-                }
-            }
+            rawVisualScores.put(productId, avgScore);
 
             candidates.add(RecognitionMatchProductDto.builder()
                     .id(product.getId())
@@ -359,6 +346,62 @@ public class RecognitionModuleService {
                     .build());
         }
 
+        // Phase 2: Detect variant conflict — same brand, close visual scores, different prices
+        boolean variantConflict = false;
+        if (candidates.size() >= 2) {
+            candidates.sort((a, b) -> Double.compare(b.getScore(), a.getScore()));
+            RecognitionMatchProductDto first = candidates.get(0);
+            for (int i = 1; i < Math.min(5, candidates.size()); i++) {
+                RecognitionMatchProductDto other = candidates.get(i);
+                double scoreDiff = first.getScore() - other.getScore();
+                boolean sameBrand = first.getBrand() != null && other.getBrand() != null
+                        && first.getBrand().equalsIgnoreCase(other.getBrand());
+                boolean differentPrice = first.getPrice() != null && other.getPrice() != null
+                        && first.getPrice().compareTo(other.getPrice()) != 0;
+                if (scoreDiff < 0.05 && sameBrand && differentPrice) {
+                    variantConflict = true;
+                    break;
+                }
+            }
+        }
+
+        // Phase 3: Apply OCR boosts — stronger when variant conflict is detected
+        double priceBoost = variantConflict ? 0.15 : 0.03;
+        if (!ocrNormalized.isEmpty()) {
+            for (RecognitionMatchProductDto cand : candidates) {
+                Product product = productMap.get(cand.getId());
+                if (product == null) continue;
+                double boostedScore = cand.getScore();
+
+                boolean nameMatch = product.getName() != null
+                        && ocrNormalized.contains(product.getName().toLowerCase().trim());
+                boolean brandMatch = product.getBrand() != null && !product.getBrand().trim().isEmpty()
+                        && ocrNormalized.contains(product.getBrand().toLowerCase().trim());
+                if (nameMatch || brandMatch) {
+                    boostedScore = Math.min(1.0, boostedScore + ocrBoost);
+                }
+
+                // Price-token matching with configurable boost strength
+                if (product.getSellingPrice() != null) {
+                    String priceInt = String.valueOf(product.getSellingPrice().intValue());
+                    // Match ₹5, Rs.5, Rs 5, MRP 5, /5, and standalone 5
+                    if (ocrNormalized.matches(".*(?:₹|rs\\.?\\s*|mrp\\s*|/\\s*)" + priceInt + "(?:\\b|\\.00|/|\\s).*")
+                            || ocrNormalized.matches(".*\\b" + priceInt + "(?:\\.00)?\\b.*")) {
+                        boostedScore = Math.min(1.0, boostedScore + priceBoost);
+                    }
+                    // Penalize candidates whose price does NOT appear in OCR during variant conflict
+                    if (variantConflict
+                            && !ocrNormalized.contains(priceInt)
+                            && !ocrNormalized.contains("₹" + priceInt)) {
+                        boostedScore = Math.max(0.0, boostedScore - 0.08);
+                    }
+                }
+
+                cand.setScore(boostedScore);
+            }
+        }
+
+        // Re-sort after OCR boosts
         candidates.sort((a, b) -> Double.compare(b.getScore(), a.getScore()));
 
         List<RecognitionMatchProductDto> top3 = new ArrayList<RecognitionMatchProductDto>();
@@ -372,13 +415,19 @@ public class RecognitionModuleService {
                     .matches(top3)
                     .model(resolvedModel)
                     .message("Not sure - retake or search by name.")
+                    .variantConflict(false)
                     .build();
         }
 
         double bestScore = top3.get(0).getScore();
         String tier;
         String message;
-        if (bestScore >= highThreshold) {
+
+        // Force MEDIUM tier when variant conflict detected — always show picker
+        if (variantConflict) {
+            tier = "MEDIUM";
+            message = "Similar products detected — please confirm the correct variant (check price on pack).";
+        } else if (bestScore >= highThreshold) {
             tier = "HIGH";
             message = "High confidence match found.";
         } else if (bestScore >= lowThreshold) {
@@ -394,6 +443,7 @@ public class RecognitionModuleService {
                 .matches(top3)
                 .model(resolvedModel)
                 .message(message)
+                .variantConflict(variantConflict)
                 .build();
     }
 

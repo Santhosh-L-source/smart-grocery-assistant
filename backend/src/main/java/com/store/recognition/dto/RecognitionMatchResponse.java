@@ -16,4 +16,5 @@ public class RecognitionMatchResponse {
     private List<RecognitionMatchProductDto> matches;
     private String model;
     private String message;
+    private boolean variantConflict;
 }

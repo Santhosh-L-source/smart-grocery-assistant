@@ -230,4 +230,70 @@ class RecognitionModuleTest {
         assertEquals("HIGH", afterApprove.getTier());
         assertEquals(teaId, afterApprove.getMatches().get(0).getId());
     }
+
+    @Test
+    @WithMockUser(username = "5780", roles = {"STAFF"})
+    void variantConflict_SameBrandSimilarEmbedding_DifferentPrice_ForcesPickerWithOcrDisambiguation() throws Exception {
+        // Enroll two variants of the same brand at nearly identical embedding positions
+        Product bru3 = productRepository.save(Product.builder()
+                .name("Bru Instant Coffee 3g")
+                .brand("Bru")
+                .sellingPrice(new java.math.BigDecimal("3.00"))
+                .stockQuantity(new java.math.BigDecimal("200"))
+                .unit(com.store.enums.Unit.PACK)
+                .active(true)
+                .build());
+        Product bru5 = productRepository.save(Product.builder()
+                .name("Bru Instant Coffee 5g")
+                .brand("Bru")
+                .sellingPrice(new java.math.BigDecimal("5.00"))
+                .stockQuantity(new java.math.BigDecimal("150"))
+                .unit(com.store.enums.Unit.PACK)
+                .active(true)
+                .build());
+
+        // Use adjacent hot indices so cosine similarity between them is 0 but each matches itself at 1.0
+        MockMultipartFile file3 = new MockMultipartFile("file", "bru3.jpg", "image/jpeg", jpegBytes);
+        recognitionModuleService.enrollMultipartImage(bru3.getId(), file3, singleVariant("original", 100), MODEL, true);
+
+        MockMultipartFile file5 = new MockMultipartFile("file", "bru5.jpg", "image/jpeg", jpegBytes);
+        recognitionModuleService.enrollMultipartImage(bru5.getId(), file5, singleVariant("original", 101), MODEL, true);
+
+        // Create a query vector that is equidistant to both (average of index 100 and 101)
+        List<Float> mixedVec = new ArrayList<Float>(512);
+        for (int i = 0; i < 512; i++) {
+            mixedVec.add((i == 100 || i == 101) ? 0.707f : 0.0f);
+        }
+        List<List<Float>> frames = new ArrayList<List<Float>>();
+        frames.add(mixedVec);
+
+        // Without OCR: should detect variant conflict and force MEDIUM tier
+        RecognitionMatchResponse noOcr = recognitionModuleService.matchFrames(
+                RecognitionMatchRequest.builder().model(MODEL).frames(frames).build());
+        assertTrue(noOcr.isVariantConflict(), "Should detect variant conflict for same-brand different-price products");
+        assertEquals("MEDIUM", noOcr.getTier(), "Variant conflict should force MEDIUM tier");
+        assertTrue(noOcr.getMatches().size() >= 2, "Should return both variants");
+
+        // With OCR containing ₹5: should boost Bru 5g above Bru 3g
+        RecognitionMatchResponse withOcr = recognitionModuleService.matchFrames(
+                RecognitionMatchRequest.builder()
+                        .model(MODEL)
+                        .frames(frames)
+                        .ocrText("Bru Instant Coffee ₹5")
+                        .build());
+        assertTrue(withOcr.isVariantConflict());
+        assertEquals(bru5.getId(), withOcr.getMatches().get(0).getId(),
+                "OCR price ₹5 should rank Bru 5g above Bru 3g");
+
+        // With OCR containing ₹3: should boost Bru 3g above Bru 5g
+        RecognitionMatchResponse withOcr3 = recognitionModuleService.matchFrames(
+                RecognitionMatchRequest.builder()
+                        .model(MODEL)
+                        .frames(frames)
+                        .ocrText("Bru Instant Coffee ₹3")
+                        .build());
+        assertTrue(withOcr3.isVariantConflict());
+        assertEquals(bru3.getId(), withOcr3.getMatches().get(0).getId(),
+                "OCR price ₹3 should rank Bru 3g above Bru 5g");
+    }
 }

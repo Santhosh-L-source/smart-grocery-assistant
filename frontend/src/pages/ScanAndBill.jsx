@@ -554,7 +554,7 @@ export default function ScanAndBill() {
             {/* Recognition Match Display */}
             {matchResponse && (
               <div className="pt-2 space-y-3">
-                {matchResponse.tier === 'HIGH' && matchResponse.matches?.length > 0 && (
+                {matchResponse.tier === 'HIGH' && !matchResponse.variantConflict && matchResponse.matches?.length > 0 && (
                   <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-emerald-800 uppercase">
@@ -607,7 +607,56 @@ export default function ScanAndBill() {
                   </div>
                 )}
 
-                {matchResponse.tier === 'MEDIUM' && matchResponse.matches?.length > 0 && (
+                {matchResponse.variantConflict && matchResponse.matches?.length > 0 && (
+                  <div className="p-4 bg-orange-50 border border-orange-300 rounded-xl space-y-2.5">
+                    <div className="flex items-center gap-2 pb-1">
+                      <span className="text-base">⚠️</span>
+                      <div>
+                        <div className="text-sm font-bold text-orange-900">
+                          Similar products detected — check the price on the pack
+                        </div>
+                        <div className="text-[11px] text-orange-700">
+                          These products look alike. Tap the one matching the price printed on the packaging.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      {matchResponse.matches.slice(0, 3).map((cand) => (
+                        <button
+                          type="button"
+                          key={cand.id}
+                          onClick={() => addToCart(cand)}
+                          className="bg-white border-2 border-orange-200 hover:border-emerald-500 rounded-xl p-3 flex items-center justify-between gap-3 transition-colors text-left w-full"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <AuthImage
+                              imageId={cand.primaryImageId}
+                              productId={cand.id}
+                              fallbackUrl={cand.imageUrl}
+                              size="thumb"
+                              alt={cand.name}
+                              className="w-14 h-14 object-cover rounded-lg border border-slate-200 flex-shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-slate-900 truncate">{cand.name}</div>
+                              <div className="text-[11px] text-slate-500">
+                                Stock: {Number(cand.stock)} &bull; {Math.round(cand.score * 100)}% match
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex-shrink-0 text-right">
+                            <div className="text-xl font-extrabold text-emerald-700">
+                              ₹{Number(cand.price).toFixed(0)}
+                            </div>
+                            <div className="text-[10px] text-slate-500">/ {cand.unit}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {matchResponse.tier === 'MEDIUM' && !matchResponse.variantConflict && matchResponse.matches?.length > 0 && (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2.5">
                     <div className="text-xs font-bold text-amber-900">
                       Possible matches — tap the correct product to add to bill:

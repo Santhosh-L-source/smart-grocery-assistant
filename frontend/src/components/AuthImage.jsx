@@ -144,12 +144,15 @@ export default function AuthImage({
   }
 
   if (error || !src) {
+    const initial = (alt && alt !== 'Product') ? alt.charAt(0).toUpperCase() : '?';
+    const hue = alt ? [...alt].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0) : 200;
     return (
       <div
-        className={`${placeholderClassName || className} bg-slate-100 flex items-center justify-center text-slate-400 text-lg flex-shrink-0`}
+        className={`${placeholderClassName || className} flex items-center justify-center text-white font-bold flex-shrink-0`}
+        style={{ backgroundColor: `hsl(${hue}, 45%, 55%)` }}
         aria-label={alt}
       >
-        📦
+        {initial}
       </div>
     );
   }

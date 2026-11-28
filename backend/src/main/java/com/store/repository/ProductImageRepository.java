@@ -24,6 +24,9 @@ public interface ProductImageRepository extends JpaRepository<ProductImage, Long
 
     List<ProductImage> findBySourceAndApprovedFalseOrderByCreatedAtDesc(String source);
 
+    @Query("SELECT pi.product.id, pi.id FROM ProductImage pi WHERE pi.product.id IN :productIds AND pi.approved = true ORDER BY pi.isPrimary DESC, pi.createdAt ASC")
+    List<Object[]> findApprovedIdsByProductIdIn(@Param("productIds") List<Long> productIds);
+
     @Query("SELECT pi FROM ProductImage pi JOIN FETCH pi.product p WHERE p.active = true AND pi.approved = true")
     List<ProductImage> findAllActiveProductImages();
 

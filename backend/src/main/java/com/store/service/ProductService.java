@@ -21,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -225,20 +227,14 @@ public class ProductService {
     @Transactional(readOnly = true)
     public Page<ProductResponse> getAllProducts(Pageable pageable) {
         Page<Product> page = productRepository.findByActiveTrue(pageable);
-        List<ProductResponse> list = new ArrayList<ProductResponse>();
-        for (Product p : page.getContent()) {
-            list.add(toResponse(p));
-        }
+        List<ProductResponse> list = toResponseBatch(page.getContent());
         return new PageImpl<ProductResponse>(list, pageable, page.getTotalElements());
     }
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> getAllProductsAdmin(Pageable pageable) {
         Page<Product> page = productRepository.findAll(pageable);
-        List<ProductResponse> list = new ArrayList<ProductResponse>();
-        for (Product p : page.getContent()) {
-            list.add(toResponse(p));
-        }
+        List<ProductResponse> list = toResponseBatch(page.getContent());
         return new PageImpl<ProductResponse>(list, pageable, page.getTotalElements());
     }
 
@@ -255,10 +251,7 @@ public class ProductService {
         }
 
         Page<Product> page = productRepository.search(query, pageable);
-        List<ProductResponse> list = new ArrayList<ProductResponse>();
-        for (Product p : page.getContent()) {
-            list.add(toResponse(p));
-        }
+        List<ProductResponse> list = toResponseBatch(page.getContent());
 
         if (cacheService != null && cacheService.isEnabled()) {
             cacheService.put(cacheKey, new CachedProductPage(list, page.getTotalElements()), searchTtlSeconds);
@@ -327,6 +320,58 @@ public class ProductService {
                         "A product with QR code '" + request.getQrCode() + "' already exists");
             }
         }
+    }
+
+    private List<ProductResponse> toResponseBatch(List<Product> products) {
+        if (products.isEmpty()) {
+            return new ArrayList<ProductResponse>();
+        }
+
+        Map<Long, Long> primaryImageIdMap = new HashMap<Long, Long>();
+        Map<Long, Integer> imageCountMap = new HashMap<Long, Integer>();
+
+        if (productImageRepository != null) {
+            List<Long> productIds = new ArrayList<Long>();
+            for (Product p : products) {
+                if (p.getId() != null) {
+                    productIds.add(p.getId());
+                }
+            }
+            if (!productIds.isEmpty()) {
+                List<Object[]> rows = productImageRepository.findApprovedIdsByProductIdIn(productIds);
+                for (Object[] row : rows) {
+                    Long pid = (Long) row[0];
+                    Long imgId = (Long) row[1];
+                    imageCountMap.merge(pid, 1, Integer::sum);
+                    if (!primaryImageIdMap.containsKey(pid)) {
+                        primaryImageIdMap.put(pid, imgId);
+                    }
+                }
+            }
+        }
+
+        List<ProductResponse> responses = new ArrayList<ProductResponse>();
+        for (Product product : products) {
+            responses.add(ProductResponse.builder()
+                    .id(product.getId())
+                    .name(product.getName())
+                    .brand(product.getBrand())
+                    .category(product.getCategory())
+                    .description(product.getDescription())
+                    .barcode(product.getBarcode())
+                    .qrCode(product.getQrCode())
+                    .sellingPrice(product.getSellingPrice())
+                    .stockQuantity(product.getStockQuantity())
+                    .unit(product.getUnit())
+                    .imageUrl(product.getImageUrl())
+                    .primaryImageId(primaryImageIdMap.get(product.getId()))
+                    .imageCount(imageCountMap.getOrDefault(product.getId(), 0))
+                    .active(product.isActive())
+                    .createdAt(product.getCreatedAt())
+                    .updatedAt(product.getUpdatedAt())
+                    .build());
+        }
+        return responses;
     }
 
     private ProductResponse toResponse(Product product) {

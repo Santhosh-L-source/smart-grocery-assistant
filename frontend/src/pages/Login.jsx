@@ -1,34 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api, { getApiBaseUrl, setApiBaseUrl } from '../services/api';
+import api from '../services/api';
 
 export default function Login() {
   const [employeeId, setEmployeeId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [currentBase, setCurrentBase] = useState(getApiBaseUrl());
-  const [serverUrl, setServerUrl] = useState(getApiBaseUrl().replace(/\/api$/, ''));
   const { login } = useAuth();
   const navigate = useNavigate();
-
-  const handleSaveServer = (e) => {
-    e.preventDefault();
-    setApiBaseUrl(serverUrl);
-    setCurrentBase(getApiBaseUrl());
-    setShowServerConfig(false);
-    setError('');
-  };
-
-  const handleResetServer = () => {
-    setApiBaseUrl('');
-    const base = getApiBaseUrl();
-    setCurrentBase(base);
-    setServerUrl(base.replace(/\/api$/, ''));
-    setShowServerConfig(false);
-    setError('');
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -113,51 +93,10 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 text-center space-y-2">
+        <div className="mt-6 pt-4 border-t border-slate-100 text-center">
           <p className="text-[11px] text-slate-400">
             Internal Store Access Only &bull; Fixed Employee &amp; Admin Accounts
           </p>
-
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowServerConfig(!showServerConfig)}
-              className="text-[11px] text-slate-400 hover:text-slate-600 underline font-mono"
-            >
-              ⚙️ Server Endpoint: {currentBase}
-            </button>
-          </div>
-
-          {showServerConfig && (
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-left mt-2 space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">
-                Backend URL:
-              </label>
-              <input
-                type="text"
-                value={serverUrl}
-                onChange={(e) => setServerUrl(e.target.value)}
-                placeholder="https://smart-store-app-wdrz.onrender.com"
-                className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono outline-none focus:ring-1 focus:ring-emerald-500"
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveServer}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1 rounded text-xs font-semibold"
-                >
-                  Save URL
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetServer}
-                  className="border border-slate-300 text-slate-600 px-3 py-1 rounded text-xs"
-                >
-                  Reset Default
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

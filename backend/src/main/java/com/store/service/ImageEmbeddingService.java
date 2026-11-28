@@ -1,7 +1,5 @@
 package com.store.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -9,25 +7,19 @@ import org.springframework.stereotype.Service;
 import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 @Service
 public class ImageEmbeddingService {
 
     private static final Logger log = LoggerFactory.getLogger(ImageEmbeddingService.class);
     private static final int EMBEDDING_DIMENSION = 512;
-    private final ObjectMapper objectMapper;
 
-    public ImageEmbeddingService(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public ImageEmbeddingService() {
     }
 
     public float[] generateEmbedding(Path imagePath) {
@@ -52,13 +44,14 @@ public class ImageEmbeddingService {
     }
 
     /**
-     * High-speed, rotation- and scale-invariant computer vision feature extractor.
-     * Combines:
-     * 1. Global HSV 3D Color Histogram (256 bins)
-     * 2. Center-region HSV 3D Color Histogram (128 bins)
+     * Multi-scale feature extractor combining:
+     * 1. Global HSV 3D Color Histogram (192 bins)
+     * 2. Center-region HSV 3D Color Histogram (96 bins)
      * 3. Spatial Gradient Orientation Histogram (64 bins)
-     * 4. Multi-quadrant Perceptual Color Moments (64 bins)
-     * Produces a 512-dimensional L2-normalized vector in ~2 milliseconds with zero external dependencies.
+     * 4. Local Binary Pattern texture histogram (64 bins)
+     * 5. Multi-quadrant Perceptual Color Moments (64 bins)
+     * 6. Edge density and contrast features (32 bins)
+     * Produces a 512-dimensional L2-normalized vector.
      */
     public float[] generateJavaVisionEmbedding(byte[] imageBytes) {
         float[] vector = new float[EMBEDDING_DIMENSION];
@@ -71,6 +64,7 @@ public class ImageEmbeddingService {
             final int SIZE = 128;
             BufferedImage resized = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = resized.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.drawImage(original, 0, 0, SIZE, SIZE, null);
             g.dispose();
 
@@ -95,50 +89,53 @@ public class ImageEmbeddingService {
                     gray[y][x] = 0.299f * r + 0.587f * gVal + 0.114f * b;
 
                     Color.RGBtoHSB(r, gVal, b, hsvTemp);
-                    hsvH[y][x] = hsvTemp[0]; // 0.0 to 1.0 (Hue)
-                    hsvS[y][x] = hsvTemp[1]; // 0.0 to 1.0 (Saturation)
-                    hsvV[y][x] = hsvTemp[2]; // 0.0 to 1.0 (Brightness)
+                    hsvH[y][x] = hsvTemp[0];
+                    hsvS[y][x] = hsvTemp[1];
+                    hsvV[y][x] = hsvTemp[2];
                 }
             }
 
-            // 1. Global HSV 3D Histogram: 16 Hue x 4 Sat x 4 Val = 256 bins (indices 0..255)
+            int idx = 0;
+
+            // 1. Global HSV 3D Histogram: 12 Hue x 4 Sat x 4 Val = 192 bins (0..191)
             float globalCount = 0.0f;
             for (int y = 0; y < SIZE; y++) {
                 for (int x = 0; x < SIZE; x++) {
-                    int hBin = Math.min(15, (int) (hsvH[y][x] * 16.0f));
+                    int hBin = Math.min(11, (int) (hsvH[y][x] * 12.0f));
                     int sBin = Math.min(3, (int) (hsvS[y][x] * 4.0f));
                     int vBin = Math.min(3, (int) (hsvV[y][x] * 4.0f));
-                    int idx = hBin * 16 + sBin * 4 + vBin;
-                    vector[idx] += 1.0f;
+                    int binIdx = hBin * 16 + sBin * 4 + vBin;
+                    vector[binIdx] += 1.0f;
                     globalCount += 1.0f;
                 }
             }
             if (globalCount > 0.0f) {
-                for (int i = 0; i < 256; i++) {
+                for (int i = 0; i < 192; i++) {
                     vector[i] /= globalCount;
                 }
             }
+            idx = 192;
 
-            // 2. Center-region HSV 3D Histogram: 8 Hue x 4 Sat x 4 Val = 128 bins (indices 256..383)
-            // Center 50% box: x in [32, 96), y in [32, 96)
+            // 2. Center-region HSV 3D Histogram: 6 Hue x 4 Sat x 4 Val = 96 bins (192..287)
             float centerCount = 0.0f;
             for (int y = 32; y < 96; y++) {
                 for (int x = 32; x < 96; x++) {
-                    int hBin = Math.min(7, (int) (hsvH[y][x] * 8.0f));
+                    int hBin = Math.min(5, (int) (hsvH[y][x] * 6.0f));
                     int sBin = Math.min(3, (int) (hsvS[y][x] * 4.0f));
                     int vBin = Math.min(3, (int) (hsvV[y][x] * 4.0f));
-                    int idx = 256 + (hBin * 16 + sBin * 4 + vBin);
-                    vector[idx] += 1.0f;
+                    int binIdx = idx + hBin * 16 + sBin * 4 + vBin;
+                    vector[binIdx] += 1.0f;
                     centerCount += 1.0f;
                 }
             }
             if (centerCount > 0.0f) {
-                for (int i = 256; i < 384; i++) {
+                for (int i = idx; i < idx + 96; i++) {
                     vector[i] /= centerCount;
                 }
             }
+            idx = 288;
 
-            // 3. Edge Gradient Orientation Histogram: 8 blocks x 8 angle bins = 64 bins (indices 384..447)
+            // 3. Edge Gradient Orientation Histogram: 8 blocks x 8 angle bins = 64 bins (288..351)
             float edgeSum = 0.0f;
             for (int by = 0; by < 2; by++) {
                 for (int bx = 0; bx < 4; bx++) {
@@ -154,9 +151,9 @@ public class ImageEmbeddingService {
                             float gy = gray[y + 1][x] - gray[y - 1][x];
                             float mag = (float) Math.sqrt(gx * gx + gy * gy);
                             if (mag > 10.0f) {
-                                double angle = Math.atan2(gy, gx) + Math.PI; // 0 to 2*PI
+                                double angle = Math.atan2(gy, gx) + Math.PI;
                                 int angleBin = Math.min(7, (int) (angle / (2.0 * Math.PI) * 8.0));
-                                vector[384 + blockIdx + angleBin] += mag;
+                                vector[idx + blockIdx + angleBin] += mag;
                                 edgeSum += mag;
                             }
                         }
@@ -164,13 +161,51 @@ public class ImageEmbeddingService {
                 }
             }
             if (edgeSum > 0.0f) {
-                for (int i = 384; i < 448; i++) {
+                for (int i = idx; i < idx + 64; i++) {
                     vector[i] /= edgeSum;
                 }
             }
+            idx = 352;
 
-            // 4. Perceptual Color Moments: 4 quadrants x 16 stats = 64 bins (indices 448..511)
-            int momIdx = 448;
+            // 4. LBP (Local Binary Pattern) Texture Histogram: 4 regions x 16 bins = 64 bins (352..415)
+            for (int qy = 0; qy < 2; qy++) {
+                for (int qx = 0; qx < 2; qx++) {
+                    int regionOffset = idx + (qy * 2 + qx) * 16;
+                    int yStart = qy * 64;
+                    int yEnd = yStart + 64;
+                    int xStart = qx * 64;
+                    int xEnd = xStart + 64;
+                    float lbpCount = 0.0f;
+
+                    for (int y = yStart + 1; y < yEnd - 1; y++) {
+                        for (int x = xStart + 1; x < xEnd - 1; x++) {
+                            float center = gray[y][x];
+                            int lbp = 0;
+                            if (gray[y - 1][x - 1] >= center) lbp |= 1;
+                            if (gray[y - 1][x] >= center) lbp |= 2;
+                            if (gray[y - 1][x + 1] >= center) lbp |= 4;
+                            if (gray[y][x + 1] >= center) lbp |= 8;
+                            if (gray[y + 1][x + 1] >= center) lbp |= 16;
+                            if (gray[y + 1][x] >= center) lbp |= 32;
+                            if (gray[y + 1][x - 1] >= center) lbp |= 64;
+                            if (gray[y][x - 1] >= center) lbp |= 128;
+                            // Map 256 LBP codes to 16 bins
+                            int bin = lbp >> 4;
+                            vector[regionOffset + bin] += 1.0f;
+                            lbpCount += 1.0f;
+                        }
+                    }
+                    if (lbpCount > 0.0f) {
+                        for (int i = regionOffset; i < regionOffset + 16; i++) {
+                            vector[i] /= lbpCount;
+                        }
+                    }
+                }
+            }
+            idx = 416;
+
+            // 5. Multi-quadrant Perceptual Color Moments: 4 quadrants x 16 stats = 64 bins (416..479)
+            int momIdx = idx;
             for (int qy = 0; qy < 2; qy++) {
                 for (int qx = 0; qx < 2; qx++) {
                     int yStart = qy * 64;
@@ -179,7 +214,6 @@ public class ImageEmbeddingService {
                     int xEnd = xStart + 64;
                     int qPixels = 64 * 64;
 
-                    // Means
                     float sumR = 0.0f, sumG = 0.0f, sumB = 0.0f;
                     float sumH = 0.0f, sumS = 0.0f, sumV = 0.0f;
                     for (int y = yStart; y < yEnd; y++) {
@@ -199,7 +233,6 @@ public class ImageEmbeddingService {
                     float meanS = sumS / qPixels;
                     float meanV = sumV / qPixels;
 
-                    // Standard Deviations
                     float varR = 0.0f, varG = 0.0f, varB = 0.0f;
                     for (int y = yStart; y < yEnd; y++) {
                         for (int x = xStart; x < xEnd; x++) {
@@ -230,8 +263,66 @@ public class ImageEmbeddingService {
                     if (momIdx < 512) vector[momIdx++] = meanS;
                 }
             }
+            idx = 480;
 
-            // 5. Global L2 Normalization: ||v|| = 1.0
+            // 6. Edge density and contrast features: 4 regions x 8 features = 32 bins (480..511)
+            int edgeIdx = idx;
+            for (int qy = 0; qy < 2; qy++) {
+                for (int qx = 0; qx < 2; qx++) {
+                    int regionOffset = edgeIdx + (qy * 2 + qx) * 8;
+                    int yStart = qy * 64;
+                    int yEnd = yStart + 64;
+                    int xStart = qx * 64;
+                    int xEnd = xStart + 64;
+
+                    float edgeCount = 0.0f;
+                    float totalMag = 0.0f;
+                    float minGray = 255.0f;
+                    float maxGray = 0.0f;
+                    float graySum = 0.0f;
+                    float graySqSum = 0.0f;
+                    float horzEdge = 0.0f;
+                    float vertEdge = 0.0f;
+                    int pixels = 0;
+
+                    for (int y = yStart + 1; y < yEnd - 1; y++) {
+                        for (int x = xStart + 1; x < xEnd - 1; x++) {
+                            float gx = gray[y][x + 1] - gray[y][x - 1];
+                            float gy = gray[y + 1][x] - gray[y - 1][x];
+                            float mag = (float) Math.sqrt(gx * gx + gy * gy);
+                            if (mag > 15.0f) edgeCount += 1.0f;
+                            totalMag += mag;
+                            if (Math.abs(gx) > Math.abs(gy)) vertEdge += 1.0f;
+                            else horzEdge += 1.0f;
+
+                            float gv = gray[y][x];
+                            if (gv < minGray) minGray = gv;
+                            if (gv > maxGray) maxGray = gv;
+                            graySum += gv;
+                            graySqSum += gv * gv;
+                            pixels++;
+                        }
+                    }
+
+                    float meanGrayVal = pixels > 0 ? graySum / pixels : 0.0f;
+                    float stdGray = pixels > 0 ? (float) Math.sqrt(graySqSum / pixels - meanGrayVal * meanGrayVal) : 0.0f;
+                    float edgeDensity = pixels > 0 ? edgeCount / pixels : 0.0f;
+                    float avgMag = pixels > 0 ? totalMag / pixels / 255.0f : 0.0f;
+                    float contrast = (maxGray - minGray) / 255.0f;
+                    float edgeOrientation = (horzEdge + vertEdge) > 0 ? horzEdge / (horzEdge + vertEdge) : 0.5f;
+
+                    if (regionOffset < 512) vector[regionOffset] = edgeDensity;
+                    if (regionOffset + 1 < 512) vector[regionOffset + 1] = avgMag;
+                    if (regionOffset + 2 < 512) vector[regionOffset + 2] = contrast;
+                    if (regionOffset + 3 < 512) vector[regionOffset + 3] = meanGrayVal / 255.0f;
+                    if (regionOffset + 4 < 512) vector[regionOffset + 4] = stdGray / 128.0f;
+                    if (regionOffset + 5 < 512) vector[regionOffset + 5] = edgeOrientation;
+                    if (regionOffset + 6 < 512) vector[regionOffset + 6] = minGray / 255.0f;
+                    if (regionOffset + 7 < 512) vector[regionOffset + 7] = maxGray / 255.0f;
+                }
+            }
+
+            // Global L2 Normalization
             float sumSq = 0.0f;
             for (int i = 0; i < EMBEDDING_DIMENSION; i++) {
                 sumSq += vector[i] * vector[i];
@@ -259,7 +350,6 @@ public class ImageEmbeddingService {
             dotProduct += vecA[i] * vecB[i];
         }
 
-        // Pure unit dot product bounded to [0.0, 1.0]
         double similarity = Math.max(0.0, Math.min(1.0, (double) dotProduct));
         return Math.round(similarity * 10000.0) / 10000.0;
     }

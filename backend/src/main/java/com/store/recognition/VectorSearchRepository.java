@@ -157,15 +157,7 @@ public class VectorSearchRepository {
                 double sim = cosineSimilarity(frameVector, row.getVector());
                 scored.add(new EmbeddingMatchRow(row.getProductId(), sim));
             }
-            for (int i = 0; i < scored.size() - 1; i++) {
-                for (int j = i + 1; j < scored.size(); j++) {
-                    if (scored.get(j).getSimilarity() > scored.get(i).getSimilarity()) {
-                        EmbeddingMatchRow tmp = scored.get(i);
-                        scored.set(i, scored.get(j));
-                        scored.set(j, tmp);
-                    }
-                }
-            }
+            scored.sort((a, b) -> Double.compare(b.getSimilarity(), a.getSimilarity()));
             List<EmbeddingMatchRow> top = new ArrayList<EmbeddingMatchRow>();
             for (int i = 0; i < Math.min(limit, scored.size()); i++) {
                 top.add(scored.get(i));

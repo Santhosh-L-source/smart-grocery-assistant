@@ -19,6 +19,8 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -82,16 +84,23 @@ class RedisCachingTest {
             return fakeRedisStore.remove(key) != null;
         });
 
-        when(mockRedisTemplate.keys(anyString())).thenAnswer(inv -> {
-            String pattern = inv.getArgument(0);
-            String prefix = pattern.replace("*", "");
-            Set<String> matched = new HashSet<String>();
-            for (String k : fakeRedisStore.keySet()) {
+        when(mockRedisTemplate.scan(any(ScanOptions.class))).thenAnswer(inv -> {
+            ScanOptions opts = inv.getArgument(0);
+            String pattern = opts.getPattern();
+            String prefix = pattern != null ? pattern.replace("*", "") : "";
+            List<String> matched = new ArrayList<String>();
+            for (String k : new ArrayList<String>(fakeRedisStore.keySet())) {
                 if (k.startsWith(prefix)) {
                     matched.add(k);
                 }
             }
-            return matched;
+            Iterator<String> iter = matched.iterator();
+            @SuppressWarnings("unchecked")
+            Cursor<String> cursor = Mockito.mock(Cursor.class);
+            when(cursor.hasNext()).thenAnswer(i -> iter.hasNext());
+            when(cursor.next()).thenAnswer(i -> iter.next());
+            doNothing().when(cursor).close();
+            return cursor;
         });
 
         when(mockRedisTemplate.delete(anyCollection())).thenAnswer(inv -> {

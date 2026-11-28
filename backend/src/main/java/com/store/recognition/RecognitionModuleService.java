@@ -294,14 +294,35 @@ public class RecognitionModuleService {
         String ocrNormalized = request.getOcrText() != null ? request.getOcrText().toLowerCase().trim() : "";
         int totalFrames = frameVectors.size();
 
+        // Batch-fetch all candidate products and their primary images to avoid N+1 queries
+        Set<Long> candidateProductIds = productFrameScores.keySet();
+        List<Product> allProducts = productRepository.findAllById(candidateProductIds);
+        Map<Long, Product> productMap = new HashMap<Long, Product>();
+        for (Product p : allProducts) {
+            if (p.isActive()) {
+                productMap.put(p.getId(), p);
+            }
+        }
+
+        // Batch-fetch primary images for all candidate products
+        Map<Long, Long> primaryImageIds = new HashMap<Long, Long>();
+        for (Long pid : candidateProductIds) {
+            if (productMap.containsKey(pid)) {
+                Optional<ProductImage> primaryOpt = productImageRepository
+                        .findFirstByProductIdAndApprovedTrueOrderByIsPrimaryDescCreatedAtAsc(pid);
+                if (primaryOpt.isPresent()) {
+                    primaryImageIds.put(pid, primaryOpt.get().getId());
+                }
+            }
+        }
+
         List<RecognitionMatchProductDto> candidates = new ArrayList<RecognitionMatchProductDto>();
         for (Map.Entry<Long, List<Double>> entry : productFrameScores.entrySet()) {
             Long productId = entry.getKey();
-            Optional<Product> productOpt = productRepository.findByIdAndActiveTrue(productId);
-            if (!productOpt.isPresent()) {
+            Product product = productMap.get(productId);
+            if (product == null) {
                 continue;
             }
-            Product product = productOpt.get();
 
             double sum = 0.0;
             for (Double s : entry.getValue()) {
@@ -317,7 +338,6 @@ public class RecognitionModuleService {
                 if (nameMatch || brandMatch) {
                     avgScore = Math.min(1.0, avgScore + ocrBoost);
                 }
-                // Price token tie-breaker when multiple variants share the same product name (e.g. ₹3 vs ₹5 pack)
                 if (product.getSellingPrice() != null) {
                     String priceInt = String.valueOf(product.getSellingPrice().intValue());
                     if (ocrNormalized.matches(".*(?:₹|rs\\.?|\\b)" + priceInt + "(?:\\b|\\.00).*")) {
@@ -326,10 +346,6 @@ public class RecognitionModuleService {
                 }
             }
 
-            Optional<ProductImage> primaryOpt = productImageRepository
-                    .findFirstByProductIdAndApprovedTrueOrderByIsPrimaryDescCreatedAtAsc(productId);
-            Long primaryImageId = primaryOpt.isPresent() ? primaryOpt.get().getId() : null;
-
             candidates.add(RecognitionMatchProductDto.builder()
                     .id(product.getId())
                     .name(product.getName())
@@ -337,22 +353,13 @@ public class RecognitionModuleService {
                     .price(product.getSellingPrice())
                     .stock(product.getStockQuantity())
                     .unit(product.getUnit())
-                    .primaryImageId(primaryImageId)
+                    .primaryImageId(primaryImageIds.get(productId))
                     .imageUrl(product.getImageUrl())
                     .score(avgScore)
                     .build());
         }
 
-        // Sort descending by score (plain Java)
-        for (int i = 0; i < candidates.size() - 1; i++) {
-            for (int j = i + 1; j < candidates.size(); j++) {
-                if (candidates.get(j).getScore() > candidates.get(i).getScore()) {
-                    RecognitionMatchProductDto tmp = candidates.get(i);
-                    candidates.set(i, candidates.get(j));
-                    candidates.set(j, tmp);
-                }
-            }
-        }
+        candidates.sort((a, b) -> Double.compare(b.getScore(), a.getScore()));
 
         List<RecognitionMatchProductDto> top3 = new ArrayList<RecognitionMatchProductDto>();
         for (int i = 0; i < Math.min(3, candidates.size()); i++) {

@@ -106,10 +106,21 @@ public class CacheInvalidationService {
     }
 
     public long bumpRecognitionIndexVersion() {
-        return recognitionIndexVersion.incrementAndGet();
+        long version = recognitionIndexVersion.incrementAndGet();
+        if (cacheService != null && cacheService.isEnabled()) {
+            cacheService.put("recognition:index-version", version, 86400);
+        }
+        return version;
     }
 
     public long getRecognitionIndexVersion() {
+        if (cacheService != null && cacheService.isEnabled()) {
+            Long cached = cacheService.get("recognition:index-version", Long.class);
+            if (cached != null) {
+                recognitionIndexVersion.set(cached);
+                return cached;
+            }
+        }
         return recognitionIndexVersion.get();
     }
 }

@@ -49,7 +49,11 @@ store:
     ocr-boost: ${STORE_RECOGNITION_OCR_BOOST:0.05}
     model: ${STORE_RECOGNITION_MODEL:Xenova/clip-vit-base-patch32}
   redis:
-    enabled: ${REDIS_ENABLED:true}
+    enabled: ${REDIS_ENABLED:false}
+    pool:
+      max-active: ${REDIS_POOL_MAX_ACTIVE:8}
+      max-idle: ${REDIS_POOL_MAX_IDLE:8}
+      min-idle: ${REDIS_POOL_MIN_IDLE:2}
   cache:
     ttl:
       products-seconds: ${REDIS_TTL_PRODUCTS:300}

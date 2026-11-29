@@ -310,4 +310,12 @@ class SecurityRbacTest {
         mockMvc.perform(get("/api/sales"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void public_HealthEndpoint_Succeeds200() throws Exception {
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk());
+        mockMvc.perform(head("/api/health"))
+                .andExpect(status().isOk());
+    }
 }

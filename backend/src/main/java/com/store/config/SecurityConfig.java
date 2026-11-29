@@ -69,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers("/login", "/admin", "/admin/**", "/billing", "/billing/**", "/scanner", "/inventory", "/products").permitAll()
                         // Public API endpoints
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/health").permitAll()
                         .requestMatchers("/api/uploads/**").permitAll()
                         // Admin-only endpoints
                         .requestMatchers(HttpMethod.POST, "/api/products/*/price-update").hasRole("ADMIN")

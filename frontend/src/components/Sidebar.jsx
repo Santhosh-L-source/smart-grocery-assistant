@@ -35,18 +35,20 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile Top App Bar (Phones / Tablets) */}
-      <header className="md:hidden fixed top-0 left-0 right-0 bg-slate-900 text-white z-40 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),48px)] flex items-center justify-between border-b border-slate-800 shadow-md">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">🛒</span>
-          <span className="font-bold text-base tracking-tight text-white">{t('appName')}</span>
+      <header className="md:hidden fixed top-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md text-white z-40 px-3.5 pb-3 pt-[max(env(safe-area-inset-top,0px),12px)] flex items-center justify-between gap-2 border-b border-slate-800 shadow-md">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xl flex-shrink-0">🛒</span>
+          <span className="font-bold text-sm sm:text-base tracking-tight text-white truncate leading-snug">
+            {t('appName')}
+          </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700" role="group" aria-label="Language Switch">
             <button
               type="button"
               onClick={() => setLang('en')}
-              className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-colors ${
-                lang === 'en' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+              className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap leading-none ${
+                lang === 'en' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
               }`}
             >
               EN
@@ -54,15 +56,15 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => setLang('ta')}
-              className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-colors ${
-                lang === 'ta' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+              className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap leading-none ${
+                lang === 'ta' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
               }`}
             >
               தமிழ்
             </button>
           </div>
           <span
-            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+            className={`hidden sm:inline-flex text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${
               isAdmin
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -72,7 +74,7 @@ export default function Sidebar() {
           </span>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+            className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-white border border-slate-700/80 leading-none"
             aria-label="Toggle Navigation"
           >
             {mobileMenuOpen ? '✕' : '☰'}
@@ -142,62 +144,62 @@ export default function Sidebar() {
       )}
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-40 flex items-center justify-around px-2 py-1 pb-[max(env(safe-area-inset-bottom,0px),8px)] shadow-lg">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-40 flex items-center justify-between gap-1 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom,0px),10px)] shadow-lg">
         <NavLink
           to="/scan"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
-              isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            `flex-1 min-w-0 flex flex-col items-center justify-center text-[10px] leading-tight font-medium transition-colors py-1 px-1 rounded-lg ${
+              isActive ? 'text-emerald-400 font-semibold bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'
             }`
           }
         >
-          <span className="text-xl leading-none mb-1">📸</span>
-          {t('scan')}
+          <span className="text-lg leading-none mb-1">📸</span>
+          <span className="truncate max-w-full">{t('scan')}</span>
         </NavLink>
 
         <NavLink
           to="/billing"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
-              isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            `flex-1 min-w-0 flex flex-col items-center justify-center text-[10px] leading-tight font-medium transition-colors py-1 px-1 rounded-lg ${
+              isActive ? 'text-emerald-400 font-semibold bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'
             }`
           }
         >
-          <span className="text-xl leading-none mb-1">🧾</span>
-          {t('billing')}
+          <span className="text-lg leading-none mb-1">🧾</span>
+          <span className="truncate max-w-full">{t('billing')}</span>
         </NavLink>
 
         <NavLink
           to="/products"
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
-              isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            `flex-1 min-w-0 flex flex-col items-center justify-center text-[10px] leading-tight font-medium transition-colors py-1 px-1 rounded-lg ${
+              isActive ? 'text-emerald-400 font-semibold bg-emerald-500/10' : 'text-slate-400 hover:text-slate-200'
             }`
           }
         >
-          <span className="text-xl leading-none mb-1">📦</span>
-          {t('products')}
+          <span className="text-lg leading-none mb-1">📦</span>
+          <span className="truncate max-w-full">{t('products')}</span>
         </NavLink>
 
         {isAdmin ? (
           <NavLink
             to="/admin"
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center text-[11px] font-medium transition-colors py-1 ${
-                isActive ? 'text-amber-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+              `flex-1 min-w-0 flex flex-col items-center justify-center text-[10px] leading-tight font-medium transition-colors py-1 px-1 rounded-lg ${
+                isActive ? 'text-amber-400 font-semibold bg-amber-500/10' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >
-            <span className="text-xl leading-none mb-1">⚙️</span>
-            {t('admin')}
+            <span className="text-lg leading-none mb-1">⚙️</span>
+            <span className="truncate max-w-full">{t('admin')}</span>
           </NavLink>
         ) : (
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center text-[11px] font-medium text-slate-400 hover:text-slate-200 py-1"
+            className="flex-1 min-w-0 flex flex-col items-center justify-center text-[10px] leading-tight font-medium text-slate-400 hover:text-slate-200 py-1 px-1 rounded-lg"
           >
-            <span className="text-xl leading-none mb-1">☰</span>
-            {t('menu')}
+            <span className="text-lg leading-none mb-1">☰</span>
+            <span className="truncate max-w-full">{t('menu')}</span>
           </button>
         )}
       </nav>

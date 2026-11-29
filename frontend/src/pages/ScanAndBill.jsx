@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import Tesseract from 'tesseract.js';
 import api from '../services/api';
 import AuthImage from '../components/AuthImage';
+import VoiceProductFinder from '../components/VoiceProductFinder';
 import { useLanguage } from '../context/LanguageContext';
 import {
   CLIP_MODEL_NAME,
@@ -38,6 +39,7 @@ export default function ScanAndBill() {
 
   // Fallback Search & Voice (auto-expanded on camera denied/missing or NONE tier)
   const [showFallbacks, setShowFallbacks] = useState(false);
+  const [showVoiceSearch, setShowVoiceSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -740,30 +742,58 @@ export default function ScanAndBill() {
             )}
           </div>
 
-          {/* Secondary Actions Below Scanner: Search by name */}
+          {/* Secondary Actions Below Scanner: Search by name & Voice search */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowFallbacks(!showFallbacks)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                  showFallbacks
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-700 border-slate-200'
-                }`}
-              >
-                {tr('🔍 Search by name', '🔍 பெயரால் தேடு')}
-              </button>
-              {showFallbacks && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowFallbacks(false)}
+                  onClick={() => {
+                    const next = !showFallbacks;
+                    setShowFallbacks(next);
+                    if (next) setShowVoiceSearch(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                    showFallbacks
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {tr('🔍 Search by name', '🔍 பெயரால் தேடு')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showVoiceSearch;
+                    setShowVoiceSearch(next);
+                    if (next) setShowFallbacks(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                    showVoiceSearch
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                  }`}
+                >
+                  {tr('🎙️ Voice search', '🎙️ குரல் தேடல்')}
+                </button>
+              </div>
+              {(showFallbacks || showVoiceSearch) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFallbacks(false);
+                    setShowVoiceSearch(false);
+                  }}
                   className="text-xs text-slate-400 hover:text-slate-600"
                 >
                   {tr('Hide', 'மறை')}
                 </button>
               )}
             </div>
+
+            {showVoiceSearch && (
+              <VoiceProductFinder onAddToBill={(p) => addToCart(p)} />
+            )}
 
             {showFallbacks && (
               <div className="space-y-2.5">

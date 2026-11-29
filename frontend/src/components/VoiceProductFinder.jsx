@@ -4,7 +4,7 @@ import AuthImage from './AuthImage';
 import { useLanguage } from '../context/LanguageContext';
 
 export default function VoiceProductFinder({ onAddToBill }) {
-  const { speechLang: language, setSpeechLang: setLanguage, t } = useLanguage();
+  const { speechLang: language, setSpeechLang: setLanguage, t, tr, productName, productSecondaryName } = useLanguage();
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [searching, setSearching] = useState(false);
@@ -175,7 +175,7 @@ export default function VoiceProductFinder({ onAddToBill }) {
             disabled={searching}
             className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
           >
-            {searching ? 'Finding...' : 'Find'}
+            {searching ? tr('Finding...', 'தேடுகிறது...') : tr('Find', 'தேடு')}
           </button>
         </form>
       </div>
@@ -209,7 +209,10 @@ export default function VoiceProductFinder({ onAddToBill }) {
                   className="w-10 h-10 object-cover rounded border border-slate-200 flex-shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 truncate">{p.name}</div>
+                  <div className="text-xs font-bold text-slate-900 truncate">{productName(p)}</div>
+                  {productSecondaryName(p) && (
+                    <div className="text-[10px] text-slate-500 truncate">{productSecondaryName(p)}</div>
+                  )}
                   <div className="text-[11px] text-slate-500">
                     ₹{Number(p.sellingPrice).toFixed(2)} / {p.unit} &bull; Stock: {Number(p.stockQuantity)}
                   </div>
@@ -220,7 +223,7 @@ export default function VoiceProductFinder({ onAddToBill }) {
                 onClick={() => onAddToBill(p)}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex-shrink-0"
               >
-                + Add to bill
+                {tr('+ Add to bill', '+ பில்லில் சேர்')}
               </button>
             </div>
           ))}

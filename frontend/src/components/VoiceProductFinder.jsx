@@ -40,21 +40,26 @@ export default function VoiceProductFinder({ onAddToBill }) {
     setSearchedOnce(false);
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setError('Speech recognition is not supported in this browser. Type a product name below instead.');
+      setError('Voice recognition is not supported in this browser/WebView. Open in Chrome or use your keyboard mic below.');
       return;
     }
 
     const recognition = new SpeechRecognition();
     recognition.lang = language;
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
 
     recognition.onresult = (event) => {
-      const text = event.results?.[0]?.[0]?.transcript || '';
+      const result = event.results?.[0];
+      const text = result?.[0]?.transcript || '';
       setTranscript(text);
-      stopListening();
-      if (!text.trim()) {
-        setError('Empty transcript. Please speak clearly or type the product name.');
+      if (result?.isFinal) {
+        stopListening();
+        if (!text.trim()) {
+          setError('Empty transcript. Please speak clearly or type the product name.');
+        } else {
+          runSearch(text);
+        }
       }
     };
 
@@ -83,9 +88,8 @@ export default function VoiceProductFinder({ onAddToBill }) {
     }
   };
 
-  const handleConfirmSearch = async (e) => {
-    if (e) e.preventDefault();
-    const query = transcript.trim();
+  const runSearch = async (rawQuery) => {
+    const query = (rawQuery ?? transcript).trim();
     if (!query) {
       setError('Transcript is empty. Speak or type a product name to search.');
       return;
@@ -104,6 +108,11 @@ export default function VoiceProductFinder({ onAddToBill }) {
     } finally {
       setSearching(false);
     }
+  };
+
+  const handleConfirmSearch = async (e) => {
+    if (e) e.preventDefault();
+    await runSearch(transcript);
   };
 
   return (

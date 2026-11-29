@@ -37,7 +37,7 @@ export default function VoiceAssistant() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [language, setLanguage] = useState('en-IN');
-  const [noiseReduction, setNoiseReduction] = useState(true);
+  const [noiseReduction, setNoiseReduction] = useState(false);
   const [cleanedAudioUrl, setCleanedAudioUrl] = useState(null);
   const [recording, setRecording] = useState(false);
   const recognitionRef = useRef(null);
@@ -75,7 +75,7 @@ export default function VoiceAssistant() {
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setError('Speech recognition is not supported in this browser. Use the text input below.');
+      setError('Voice recognition is not supported in this browser/WebView. Open in Chrome or use your keyboard mic in the text box below.');
       return;
     }
 
@@ -105,13 +105,18 @@ export default function VoiceAssistant() {
     const recognition = new SpeechRecognition();
     recognition.lang = language;
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
 
     recognition.onresult = (event) => {
-      const text = event.results[0][0].transcript;
+      const result = event.results?.[0];
+      const text = result?.[0]?.transcript || '';
       setTranscript(text);
-      stopListening();
-      parseCommand(text);
+      if (result?.isFinal) {
+        stopListening();
+        if (text.trim()) {
+          parseCommand(text);
+        }
+      }
     };
 
     recognition.onerror = (event) => {

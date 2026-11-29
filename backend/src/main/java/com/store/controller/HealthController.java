@@ -14,7 +14,7 @@ import java.util.Map;
 @RestController
 public class HealthController {
 
-    @GetMapping("/api/health")
+    @GetMapping({"/api/health", "/"})
     public ResponseEntity<ApiResponse<Map<String, String>>> health() {
         Map<String, String> payload = new LinkedHashMap<>();
         payload.put("status", "UP");

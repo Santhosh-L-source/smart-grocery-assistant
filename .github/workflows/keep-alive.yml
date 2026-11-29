@@ -1,0 +1,14 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    name: Ping /api/health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake / ping Render backend
+        run: curl -fsS --max-time 60 https://smart-store-app-wdrz.onrender.com/api/health

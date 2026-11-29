@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 function formatDate(d) {
   return d.toISOString().split('T')[0];
 }
 
 export default function Dashboard() {
+  const { tr } = useLanguage();
   const [date, setDate] = useState(formatDate(new Date()));
   const [dailySales, setDailySales] = useState(null);
   const [productWise, setProductWise] = useState([]);
@@ -42,12 +44,12 @@ export default function Dashboard() {
   return (
     <div>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Dashboard</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{tr('Dashboard', 'டாஷ்போர்டு')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setQuickDate(0)}
-            className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white hover:bg-gray-50 shadow-2xs">Today</button>
+            className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white hover:bg-gray-50 shadow-2xs">{tr('Today', 'இன்று')}</button>
           <button onClick={() => setQuickDate(-1)}
-            className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white hover:bg-gray-50 shadow-2xs">Yesterday</button>
+            className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white hover:bg-gray-50 shadow-2xs">{tr('Yesterday', 'நேற்று')}</button>
           <input
             type="date"
             value={date}
@@ -62,23 +64,23 @@ export default function Dashboard() {
       )}
 
       {loading ? (
-        <div className="text-center py-8 text-gray-500">Loading...</div>
+        <div className="text-center py-8 text-gray-500">{tr('Loading...', 'ஏற்றுகிறது...')}</div>
       ) : (
         <>
           <div className="bg-white rounded-lg shadow p-6 mb-6 border border-slate-200/80">
-            <h2 className="text-lg font-semibold text-gray-700 mb-2">Total Sales</h2>
+            <h2 className="text-lg font-semibold text-gray-700 mb-2">{tr('Total Sales', 'மொத்த விற்பனை')}</h2>
             <p className="text-4xl font-extrabold text-emerald-600">
               &#8377;{dailySales ? Number(dailySales.totalSales).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '0.00'}
             </p>
             <p className="text-sm text-gray-500 mt-1">
-              {dailySales?.transactionCount || 0} transaction{dailySales?.transactionCount !== 1 ? 's' : ''}
+              {dailySales?.transactionCount || 0} {tr(dailySales?.transactionCount !== 1 ? 'transactions' : 'transaction', 'பரிவர்த்தனைகள்')}
             </p>
           </div>
 
           <div className="bg-white rounded-lg shadow p-6 border border-slate-200/80">
-            <h2 className="text-lg font-semibold text-gray-700 mb-4">Product-Wise Quantity Sold</h2>
+            <h2 className="text-lg font-semibold text-gray-700 mb-4">{tr('Product-Wise Quantity Sold', 'பொருள் வாரியான விற்பனை அளவு')}</h2>
             {productWise.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No sales for this date.</p>
+              <p className="text-gray-500 text-center py-4">{tr('No sales for this date.', 'இந்த தேதியில் விற்பனை இல்லை.')}</p>
             ) : (
               <>
                 <div className="mb-6" style={{ height: Math.max(250, productWise.length * 40) }}>

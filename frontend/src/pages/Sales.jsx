@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
 
 function formatDate(d) {
@@ -8,6 +9,7 @@ function formatDate(d) {
 
 export default function Sales() {
   const { user } = useAuth();
+  const { tr } = useLanguage();
   const isAdmin = user?.role === 'ADMIN';
   const [sales, setSales] = useState([]);
   const [page, setPage] = useState(0);
@@ -68,16 +70,16 @@ export default function Sales() {
       <div>
         <div className="flex items-center gap-4 mb-6">
           <button onClick={() => setSelectedSale(null)}
-            className="text-indigo-600 hover:text-indigo-800 text-sm font-medium">&larr; Back</button>
-          <h1 className="text-2xl font-bold text-gray-800">Invoice: {selectedSale.invoiceNumber}</h1>
+            className="text-indigo-600 hover:text-indigo-800 text-sm font-medium">&larr; {tr('Back', 'பின்செல்')}</button>
+          <h1 className="text-2xl font-bold text-gray-800">{tr('Invoice:', 'ரசீது:')} {selectedSale.invoiceNumber}</h1>
         </div>
         <div className="bg-white rounded-lg shadow p-6 max-w-3xl">
           <div className="flex justify-between mb-4 text-sm text-gray-600">
             <div>
-              <span>Date: {new Date(selectedSale.createdAt).toLocaleString()}</span>
+              <span>{tr('Date:', 'தேதி:')} {new Date(selectedSale.createdAt).toLocaleString()}</span>
               {selectedSale.createdBy && (
                 <span className="ml-4 font-medium text-gray-800">
-                  Cashier: <span className="text-indigo-600">{selectedSale.createdBy}</span>
+                  {tr('Cashier:', 'பணியாளர்:')} <span className="text-indigo-600">{selectedSale.createdBy}</span>
                 </span>
               )}
             </div>
@@ -88,11 +90,11 @@ export default function Sales() {
           <table className="w-full text-sm mb-4">
             <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
               <tr>
-                <th className="px-4 py-2 text-left">Product</th>
-                <th className="px-4 py-2 text-left">Unit</th>
-                <th className="px-4 py-2 text-right">Unit Price</th>
-                <th className="px-4 py-2 text-right">Qty</th>
-                <th className="px-4 py-2 text-right">Subtotal</th>
+                <th className="px-4 py-2 text-left">{tr('Product', 'பொருள்')}</th>
+                <th className="px-4 py-2 text-left">{tr('Unit', 'அலகு')}</th>
+                <th className="px-4 py-2 text-right">{tr('Unit Price', 'விலை')}</th>
+                <th className="px-4 py-2 text-right">{tr('Qty', 'அளவு')}</th>
+                <th className="px-4 py-2 text-right">{tr('Subtotal', 'கூட்டுத்தொகை')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -131,28 +133,28 @@ export default function Sales() {
         <form onSubmit={searchByInvoice} className="flex gap-2">
           <input type="text" value={invoiceSearch}
             onChange={(e) => setInvoiceSearch(e.target.value)}
-            placeholder="Search by invoice number..."
+            placeholder={tr('Search by invoice number...', 'ரசீது எண்ணால் தேடவும்...')}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
-          <button type="submit" className="bg-indigo-600 text-white px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">Search</button>
+          <button type="submit" className="bg-indigo-600 text-white px-3 py-2 rounded-lg hover:bg-indigo-700 text-sm">{tr('Search', 'தேடு')}</button>
         </form>
         <div className="flex items-center gap-2">
           <button onClick={() => { setDate(formatDate(new Date())); setPage(0); }}
-            className="px-3 py-2 text-sm border rounded hover:bg-gray-50">Today</button>
+            className="px-3 py-2 text-sm border rounded hover:bg-gray-50">{tr('Today', 'இன்று')}</button>
           <button onClick={() => { const d = new Date(); d.setDate(d.getDate()-1); setDate(formatDate(d)); setPage(0); }}
-            className="px-3 py-2 text-sm border rounded hover:bg-gray-50">Yesterday</button>
+            className="px-3 py-2 text-sm border rounded hover:bg-gray-50">{tr('Yesterday', 'நேற்று')}</button>
           <input type="date" value={date}
             onChange={(e) => { setDate(e.target.value); setPage(0); }}
             className="px-3 py-2 text-sm border rounded outline-none focus:ring-2 focus:ring-indigo-500" />
           {date && <button onClick={() => { setDate(''); setPage(0); }}
-            className="px-3 py-2 text-sm text-red-600 hover:text-red-800">Clear</button>}
+            className="px-3 py-2 text-sm text-red-600 hover:text-red-800">{tr('Clear', 'அழி')}</button>}
         </div>
       </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading...</div>
+          <div className="p-8 text-center text-gray-500">{tr('Loading...', 'ஏற்றுகிறது...')}</div>
         ) : sales.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No sales found.</div>
+          <div className="p-8 text-center text-gray-500">{tr('No sales found.', 'விற்பனைகள் எதுவும் இல்லை.')}</div>
         ) : (
           <>
             {/* Mobile Sales Cards (< md) */}
@@ -186,13 +188,13 @@ export default function Sales() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
                   <tr>
-                    <th className="px-4 py-3 text-left">Invoice</th>
-                    <th className="px-4 py-3 text-left">Date</th>
-                    {isAdmin && <th className="px-4 py-3 text-left">Sold By</th>}
-                    <th className="px-4 py-3 text-right">Items</th>
-                    <th className="px-4 py-3 text-right">Total</th>
-                    <th className="px-4 py-3 text-center">Status</th>
-                    <th className="px-4 py-3 text-center">Action</th>
+                    <th className="px-4 py-3 text-left">{tr('Invoice', 'ரசீது')}</th>
+                    <th className="px-4 py-3 text-left">{tr('Date', 'தேதி')}</th>
+                    {isAdmin && <th className="px-4 py-3 text-left">{tr('Sold By', 'விற்பனையாளர்')}</th>}
+                    <th className="px-4 py-3 text-right">{tr('Items', 'பொருட்கள்')}</th>
+                    <th className="px-4 py-3 text-right">{tr('Total', 'மொத்தம்')}</th>
+                    <th className="px-4 py-3 text-center">{tr('Status', 'நிலை')}</th>
+                    <th className="px-4 py-3 text-center">{tr('Action', 'செயல்')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">

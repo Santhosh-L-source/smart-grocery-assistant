@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import Tesseract from 'tesseract.js';
 import api from '../services/api';
 import AuthImage from '../components/AuthImage';
+import { useLanguage } from '../context/LanguageContext';
 import {
   CLIP_MODEL_NAME,
   loadClipModel,
@@ -14,6 +15,7 @@ import {
 } from '../utils/clipModel';
 
 export default function ScanAndBill() {
+  const { tr } = useLanguage();
   // Camera & Live Quality Hints
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -400,8 +402,8 @@ export default function ScanAndBill() {
       <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
         <div className="text-center border-b pb-4">
           <div className="text-3xl mb-1">✅</div>
-          <h1 className="text-xl font-bold text-slate-900">Sale Completed</h1>
-          <p className="text-xs text-slate-500">Invoice: {completedSale.invoiceNumber}</p>
+          <h1 className="text-xl font-bold text-slate-900">{tr('Sale Completed', 'விற்பனை முடிந்தது')}</h1>
+          <p className="text-xs text-slate-500">{tr('Invoice:', 'ரசீது எண்:')} {completedSale.invoiceNumber}</p>
         </div>
         <div className="space-y-2 text-sm">
           {completedSale.items.map((item, idx) => (
@@ -412,7 +414,7 @@ export default function ScanAndBill() {
           ))}
         </div>
         <div className="flex justify-between font-bold text-lg pt-2 border-t">
-          <span>Final Total</span>
+          <span>{tr('Final Total', 'மொத்தத் தொகை')}</span>
           <span className="text-emerald-700">₹{Number(completedSale.finalAmount).toFixed(2)}</span>
         </div>
         <div className="flex gap-2 pt-2">
@@ -421,14 +423,14 @@ export default function ScanAndBill() {
             onClick={() => window.print()}
             className="flex-1 bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-bold"
           >
-            Print Bill
+            {tr('Print Bill', 'பில் அச்சிடு')}
           </button>
           <button
             type="button"
             onClick={() => setCompletedSale(null)}
             className="flex-1 border border-slate-300 py-2.5 rounded-xl text-sm font-bold text-slate-700"
           >
-            Next Customer
+            {tr('Next Customer', 'அடுத்த வாடிக்கையாளர்')}
           </button>
         </div>
       </div>
@@ -440,8 +442,8 @@ export default function ScanAndBill() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900">Scan &amp; Bill</h1>
-          <p className="text-xs text-slate-500">Point camera at product packaging and tap Scan.</p>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900">{tr('Scan & Bill', 'ஸ்கேன் & பில்')}</h1>
+          <p className="text-xs text-slate-500">{tr('Point camera at product packaging and tap Scan.', 'பொருளின் மீது கேமராவை வைத்து ஸ்கேன் என்பதைத் தட்டவும்.')}</p>
         </div>
         <span
           className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${
@@ -450,7 +452,7 @@ export default function ScanAndBill() {
               : 'bg-amber-50 text-amber-700 border-amber-200'
           }`}
         >
-          {modelStatus}
+          {modelStatus === 'Model ready' ? tr('Model ready', 'மாடல் தயார்') : tr('Loading model...', 'மாடல் ஏற்றப்படுகிறது...')}
         </span>
       </div>
 
@@ -533,7 +535,7 @@ export default function ScanAndBill() {
               {scanning && (
                 <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white space-y-2">
                   <div className="w-10 h-10 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-                  <p className="text-sm font-bold">Analyzing product frames...</p>
+                  <p className="text-sm font-bold">{tr('Analyzing product frames...', 'பொருள் படங்களை ஆய்வு செய்கிறது...')}</p>
                   {ocrStatus && <p className="text-xs text-slate-300">{ocrStatus}</p>}
                 </div>
               )}
@@ -546,7 +548,7 @@ export default function ScanAndBill() {
               disabled={!cameraActive || scanning}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-base shadow-md disabled:opacity-50 transition-all"
             >
-              {scanning ? 'Scanning...' : '📸 Scan Product'}
+              {scanning ? tr('Scanning...', 'ஸ்கேன் செய்கிறது...') : tr('📸 Scan Product', '📸 பொருளை ஸ்கேன் செய்')}
             </button>
 
             {/* Recognition Match Display */}
@@ -556,7 +558,7 @@ export default function ScanAndBill() {
                   <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-emerald-800 uppercase">
-                        High Confidence Match ({Math.round(matchResponse.matches[0].score * 100)}%)
+                        {tr('High Confidence Match', 'சரியான பொருத்தம்')} ({Math.round(matchResponse.matches[0].score * 100)}%)
                       </span>
                     </div>
                     <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-emerald-100">
@@ -589,7 +591,7 @@ export default function ScanAndBill() {
                         onClick={() => addToCart(matchResponse.matches[0])}
                         className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg font-bold text-sm"
                       >
-                        + Add to bill
+                        {tr('+ Add to bill', '+ பில்லில் சேர்')}
                       </button>
                       <button
                         type="button"
@@ -599,7 +601,7 @@ export default function ScanAndBill() {
                         }}
                         className="px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg font-semibold text-xs hover:bg-slate-50"
                       >
-                        Not this one
+                        {tr('Not this one', 'இது இல்லை')}
                       </button>
                     </div>
                   </div>
@@ -657,7 +659,7 @@ export default function ScanAndBill() {
                 {matchResponse.tier === 'MEDIUM' && !matchResponse.variantConflict && matchResponse.matches?.length > 0 && (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2.5">
                     <div className="text-xs font-bold text-amber-900">
-                      Possible matches — tap the correct product to add to bill:
+                      {tr('Possible matches — tap the correct product to add to bill:', 'பொருந்தக்கூடிய பொருட்கள் — சரியானதைத் தட்டி பில்லில் சேர்க்கவும்:')}
                     </div>
                     <div className="space-y-2">
                       {matchResponse.matches.slice(0, 3).map((cand) => (
@@ -678,7 +680,7 @@ export default function ScanAndBill() {
                               <div className="font-bold text-sm text-slate-900 truncate">{cand.name}</div>
                               <div className="text-xs text-slate-500">
                                 ₹{Number(cand.price).toFixed(2)} / {cand.unit} &bull;{' '}
-                                {Math.round(cand.score * 100)}% match
+                                {Math.round(cand.score * 100)}% {tr('match', 'பொருத்தம்')}
                               </div>
                             </div>
                           </div>
@@ -687,7 +689,7 @@ export default function ScanAndBill() {
                             onClick={() => addToCart(cand)}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex-shrink-0"
                           >
-                            Add to bill
+                            {tr('Add to bill', 'பில்லில் சேர்')}
                           </button>
                         </div>
                       ))}
@@ -698,10 +700,10 @@ export default function ScanAndBill() {
                 {matchResponse.tier === 'NONE' && (
                   <div className="p-4 bg-slate-100 border border-slate-300 rounded-xl text-center space-y-1">
                     <div className="text-sm font-bold text-slate-800">
-                      Not sure - retake or search by name.
+                      {tr('Not sure - retake or search by name.', 'தெளிவாக இல்லை - மீண்டும் ஸ்கேன் செய்யவும் அல்லது பெயரால் தேடவும்.')}
                     </div>
                     <p className="text-xs text-slate-500">
-                      Use the Search by name or Voice search fallback below.
+                      {tr('Use the Search by name fallback below.', 'கீழே உள்ள பெயர் தேடலைப் பயன்படுத்தவும்.')}
                     </p>
                   </div>
                 )}
@@ -738,7 +740,7 @@ export default function ScanAndBill() {
                     : 'bg-slate-50 text-slate-700 border-slate-200'
                 }`}
               >
-                🔍 Search by name
+                {tr('🔍 Search by name', '🔍 பெயரால் தேடு')}
               </button>
               {showFallbacks && (
                 <button
@@ -746,7 +748,7 @@ export default function ScanAndBill() {
                   onClick={() => setShowFallbacks(false)}
                   className="text-xs text-slate-400 hover:text-slate-600"
                 >
-                  Hide
+                  {tr('Hide', 'மறை')}
                 </button>
               )}
             </div>
@@ -758,7 +760,7 @@ export default function ScanAndBill() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Type product name or brand..."
+                    placeholder={tr('Type product name or brand...', 'பொருளின் பெயர் அல்லது பிராண்டைத் தட்டச்சு செய்யவும்...')}
                     className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                   <button
@@ -766,7 +768,7 @@ export default function ScanAndBill() {
                     disabled={searching}
                     className="bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-bold"
                   >
-                    {searching ? '...' : 'Search'}
+                    {searching ? '...' : tr('Search', 'தேடு')}
                   </button>
                 </form>
                 {searchResults.length > 0 && (
@@ -813,21 +815,21 @@ export default function ScanAndBill() {
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between space-y-4 h-fit">
           <div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
-              <h2 className="text-base font-bold text-slate-900">Current Bill ({cart.length})</h2>
+              <h2 className="text-base font-bold text-slate-900">{tr('Current Bill', 'தற்போதைய பில்')} ({cart.length})</h2>
               {cart.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setCart([])}
                   className="text-xs text-red-600 hover:underline"
                 >
-                  Clear
+                  {tr('Clear', 'அழி')}
                 </button>
               )}
             </div>
 
             {cart.length === 0 ? (
               <div className="py-10 text-center text-slate-400 text-xs">
-                Cart is empty. Scan a product and tap &ldquo;Add to bill&rdquo;.
+                {tr('Cart is empty. Scan a product and tap "Add to bill".', 'பில் காலியாக உள்ளது. பொருளை ஸ்கேன் செய்து "பில்லில் சேர்" என்பதைத் தட்டவும்.')}
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[380px] overflow-y-auto">
@@ -886,11 +888,11 @@ export default function ScanAndBill() {
 
           <div className="border-t border-slate-200 pt-3 space-y-2.5">
             <div className="flex justify-between text-xs text-slate-600">
-              <span>Subtotal</span>
+              <span>{tr('Subtotal', 'கூட்டுத்தொகை')}</span>
               <span>₹{subtotal.toFixed(2)}</span>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-600">Discount (₹)</span>
+              <span className="text-slate-600">{tr('Discount (₹)', 'தள்ளுபடி (₹)')}</span>
               <input
                 type="number"
                 min="0"
@@ -902,7 +904,7 @@ export default function ScanAndBill() {
               />
             </div>
             <div className="flex justify-between font-extrabold text-lg text-slate-900 pt-1 border-t">
-              <span>Total</span>
+              <span>{tr('Total', 'மொத்தம்')}</span>
               <span className="text-emerald-700">₹{total.toFixed(2)}</span>
             </div>
             <button
@@ -911,7 +913,7 @@ export default function ScanAndBill() {
               disabled={cart.length === 0 || submittingSale}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-sm shadow disabled:opacity-50"
             >
-              {submittingSale ? 'Processing...' : 'Complete & Print Bill'}
+              {submittingSale ? tr('Processing...', 'செயலாக்குகிறது...') : tr('Complete & Print Bill', 'பில் முடித்து அச்சிடு')}
             </button>
           </div>
         </div>

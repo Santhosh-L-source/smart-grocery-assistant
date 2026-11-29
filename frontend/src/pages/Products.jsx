@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import api from '../services/api';
 import AuthImage from '../components/AuthImage';
 
@@ -20,6 +21,7 @@ function ProductThumb({ product, size = 'w-12 h-12' }) {
 export default function Products() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { tr } = useLanguage();
   const isAdmin = user?.role === 'ADMIN';
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
@@ -70,14 +72,14 @@ export default function Products() {
   return (
     <div>
       <div className="flex flex-wrap justify-between items-center mb-6 gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Products</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{tr('Products', 'பொருட்கள்')}</h1>
 
         {isAdmin && (
           <Link
             to="/products/new"
             className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
           >
-            + Add Product
+            {tr('+ Add Product', '+ புதிய பொருள்')}
           </Link>
         )}
       </div>
@@ -96,7 +98,7 @@ export default function Products() {
       <div className="mb-4">
         <input
           type="text"
-          placeholder="Search products by name..."
+          placeholder={tr('Search products by name...', 'பொருட்களின் பெயரால் தேடவும்...')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm"
@@ -105,10 +107,10 @@ export default function Products() {
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading...</div>
+          <div className="p-8 text-center text-gray-500">{tr('Loading...', 'ஏற்றுகிறது...')}</div>
         ) : products.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
-            {search ? 'No products match your search.' : 'No products yet. Add your first product!'}
+            {search ? tr('No products match your search.', 'தேடலுக்கு பொருந்தும் பொருட்கள் இல்லை.') : tr('No products yet. Add your first product!', 'இன்னும் பொருட்கள் இல்லை. முதல் பொருளைச் சேர்க்கவும்!')}
           </div>
         ) : (
           <div>
@@ -129,12 +131,12 @@ export default function Products() {
                       onClick={() => navigate('/billing', { state: { addProduct: p, addQuantity: 1 } })}
                       className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 shadow-2xs"
                     >
-                      + Bill
+                      {tr('+ Bill', '+ பில்')}
                     </button>
                     {isAdmin && (
                       <div className="flex gap-2 text-[11px]">
-                        <Link to={`/products/${p.id}/edit`} className="text-indigo-600 font-medium">Edit</Link>
-                        <button onClick={() => handleDeactivate(p.id, p.name)} className="text-red-500 font-medium">Del</button>
+                        <Link to={`/products/${p.id}/edit`} className="text-indigo-600 font-medium">{tr('Edit', 'திருத்து')}</Link>
+                        <button onClick={() => handleDeactivate(p.id, p.name)} className="text-red-500 font-medium">{tr('Del', 'நீக்கு')}</button>
                       </div>
                     )}
                   </div>
@@ -147,10 +149,10 @@ export default function Products() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
                   <tr>
-                    <th className="px-4 py-3 text-left">Name</th>
-                    <th className="px-4 py-3 text-right">Price</th>
-                    <th className="px-4 py-3 text-left">Unit</th>
-                    {isAdmin && <th className="px-4 py-3 text-center">Actions</th>}
+                    <th className="px-4 py-3 text-left">{tr('Name', 'பெயர்')}</th>
+                    <th className="px-4 py-3 text-right">{tr('Price', 'விலை')}</th>
+                    <th className="px-4 py-3 text-left">{tr('Unit', 'அலகு')}</th>
+                    {isAdmin && <th className="px-4 py-3 text-center">{tr('Actions', 'செயல்கள்')}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -170,13 +172,13 @@ export default function Products() {
                             to={`/products/${p.id}/edit`}
                             className="text-indigo-600 hover:text-indigo-800 text-xs font-medium"
                           >
-                            Edit
+                            {tr('Edit', 'திருத்து')}
                           </Link>
                           <button
                             onClick={() => handleDeactivate(p.id, p.name)}
                             className="text-red-600 hover:text-red-800 text-xs font-medium"
                           >
-                            Deactivate
+                            {tr('Deactivate', 'நிறுத்து')}
                           </button>
                         </td>
                       )}
@@ -195,17 +197,17 @@ export default function Products() {
               disabled={page === 0}
               className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
             >
-              Previous
+              {tr('Previous', 'முந்தையது')}
             </button>
             <span className="text-sm text-gray-600">
-              Page {page + 1} of {totalPages}
+              {tr('Page', 'பக்கம்')} {page + 1} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
               disabled={page >= totalPages - 1}
               className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
             >
-              Next
+              {tr('Next', 'அடுத்தது')}
             </button>
           </div>
         )}

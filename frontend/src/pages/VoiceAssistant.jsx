@@ -37,7 +37,7 @@ export default function VoiceAssistant() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { speechLang: language, setSpeechLang: setLanguage } = useLanguage();
+  const { speechLang: language, setSpeechLang: setLanguage, tr } = useLanguage();
   const [noiseReduction, setNoiseReduction] = useState(false);
   const [cleanedAudioUrl, setCleanedAudioUrl] = useState(null);
   const [recording, setRecording] = useState(false);
@@ -269,9 +269,9 @@ export default function VoiceAssistant() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Voice Assistant</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{tr('Voice Assistant', 'குரல் உதவியாளர்')}</h1>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <span className="text-xs font-medium text-gray-600">Server Noise Reduction</span>
+          <span className="text-xs font-medium text-gray-600">{tr('Server Noise Reduction', 'இரைச்சல் குறைப்பு')}</span>
           <div className="relative">
             <input type="checkbox" checked={noiseReduction} onChange={(e) => setNoiseReduction(e.target.checked)} className="sr-only peer" />
             <div className="w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-emerald-500 transition-colors" />
@@ -290,7 +290,7 @@ export default function VoiceAssistant() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-4">
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-700 mb-4">Voice Input</h2>
+            <h2 className="text-lg font-semibold text-gray-700 mb-4">{tr('Voice Input', 'குரல் உள்ளீடு')}</h2>
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <label className="block text-sm text-gray-600 mb-1.5">Language / மொழி</label>

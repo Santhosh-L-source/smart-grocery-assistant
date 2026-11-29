@@ -86,10 +86,11 @@ export function LanguageProvider({ children }) {
   const setSpeechLang = (code) => setLang(code === 'ta-IN' || code === 'ta' ? 'ta' : 'en');
   const isTamil = lang === 'ta';
   const t = (key) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key;
+  const tr = (en, ta) => (lang === 'ta' ? ta : en);
 
   return (
     <LanguageContext.Provider
-      value={{ lang, setLang, toggleLang, speechLang, setSpeechLang, isTamil, t }}
+      value={{ lang, setLang, toggleLang, speechLang, setSpeechLang, isTamil, t, tr }}
     >
       {children}
     </LanguageContext.Provider>

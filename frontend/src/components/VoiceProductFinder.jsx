@@ -1,15 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import api from '../services/api';
 import AuthImage from './AuthImage';
-
-
-const LANGUAGES = [
-  { code: 'en-IN', label: 'English (en-IN)' },
-  { code: 'ta-IN', label: 'தமிழ் (ta-IN)' },
-];
+import { useLanguage } from '../context/LanguageContext';
 
 export default function VoiceProductFinder({ onAddToBill }) {
-  const [language, setLanguage] = useState('en-IN');
+  const { speechLang: language, setSpeechLang: setLanguage, t } = useLanguage();
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [searching, setSearching] = useState(false);
@@ -120,24 +115,37 @@ export default function VoiceProductFinder({ onAddToBill }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-            Voice Product Finder
+            {t('voiceProductFinder')}
           </h3>
           <p className="text-[11px] text-slate-500">
-            Search catalog by voice (read-only lookup). Confirm transcript to search.
+            {t('voiceFinderSubtitle')}
           </p>
         </div>
 
-        <select
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-          className="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-500"
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center bg-white border border-slate-300 rounded-lg p-0.5" role="group" aria-label="Voice Language">
+          <button
+            type="button"
+            onClick={() => setLanguage('en-IN')}
+            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+              language === 'en-IN'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguage('ta-IN')}
+            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+              language === 'ta-IN'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            தமிழ்
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2">
@@ -151,7 +159,7 @@ export default function VoiceProductFinder({ onAddToBill }) {
           }`}
         >
           <span>{listening ? '⏹️' : '🎙️'}</span>
-          <span>{listening ? 'Stop' : 'Speak'}</span>
+          <span>{listening ? t('stop') : t('speak')}</span>
         </button>
 
         <form onSubmit={handleConfirmSearch} className="flex-1 flex gap-2">

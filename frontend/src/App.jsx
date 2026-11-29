@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
 import PrivateRoute from './components/PrivateRoute';
 import AdminRoute from './components/AdminRoute';
 import Layout from './components/Layout';
@@ -25,32 +26,34 @@ function HomeRoute() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
-            {/* Common / Staff Accessible Routes */}
-            <Route index element={<HomeRoute />} />
-            <Route path="scan" element={<ScanAndBill />} />
-            <Route path="billing" element={<Billing />} />
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
+              {/* Common / Staff Accessible Routes */}
+              <Route index element={<HomeRoute />} />
+              <Route path="scan" element={<ScanAndBill />} />
+              <Route path="billing" element={<Billing />} />
 
-            <Route path="products" element={<Products />} />
+              <Route path="products" element={<Products />} />
 
-            {/* Admin-Only Routes */}
-            <Route element={<AdminRoute />}>
-              <Route path="dashboard" element={<Dashboard />} />
-              <Route path="admin" element={<AdminDashboard />} />
-              <Route path="sales" element={<Sales />} />
-              <Route path="products/new" element={<ProductForm />} />
-              <Route path="products/:id/edit" element={<ProductForm />} />
-              <Route path="voice" element={<VoiceAssistant />} />
-              <Route path="price-history" element={<PriceHistory />} />
-              <Route path="inventory" element={<Inventory />} />
+              {/* Admin-Only Routes */}
+              <Route element={<AdminRoute />}>
+                <Route path="dashboard" element={<Dashboard />} />
+                <Route path="admin" element={<AdminDashboard />} />
+                <Route path="sales" element={<Sales />} />
+                <Route path="products/new" element={<ProductForm />} />
+                <Route path="products/:id/edit" element={<ProductForm />} />
+                <Route path="voice" element={<VoiceAssistant />} />
+                <Route path="price-history" element={<PriceHistory />} />
+                <Route path="inventory" element={<Inventory />} />
+              </Route>
             </Route>
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

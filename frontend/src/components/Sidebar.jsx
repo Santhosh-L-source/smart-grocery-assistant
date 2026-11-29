@@ -1,30 +1,32 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Sidebar() {
   const { logout, user } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const isAdmin = user?.role === 'ADMIN';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = isAdmin
     ? [
-        { path: '/admin', label: 'Admin Panel', icon: '⚙️', adminOnly: true },
-        { path: '/dashboard', label: 'Dashboard', icon: '📊', adminOnly: true },
-        { path: '/scan', label: 'Scan & Bill', icon: '📸', adminOnly: false },
-        { path: '/billing', label: 'Billing', icon: '🧾', adminOnly: false },
-        { path: '/products', label: 'Products & Prices', icon: '📦', adminOnly: false },
-        { path: '/sales', label: 'Sales History', icon: '💰', adminOnly: true },
-        { path: '/price-history', label: 'Price History', icon: '📈', adminOnly: true },
-        { path: '/inventory', label: 'Inventory', icon: '🏪', adminOnly: true },
-        { path: '/voice', label: 'Voice Assistant', icon: '🎤', adminOnly: true },
+        { path: '/admin', label: t('adminPanel'), icon: '⚙️', adminOnly: true },
+        { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: true },
+        { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
+        { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
+        { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
+        { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: true },
+        { path: '/price-history', label: t('priceHistory'), icon: '📈', adminOnly: true },
+        { path: '/inventory', label: t('inventory'), icon: '🏪', adminOnly: true },
+        { path: '/voice', label: t('voiceAssistant'), icon: '🎤', adminOnly: true },
       ]
     : [
-        { path: '/scan', label: 'Scan & Bill', icon: '📸', adminOnly: false },
-        { path: '/billing', label: 'Billing', icon: '🧾', adminOnly: false },
-        { path: '/sales', label: 'Sales History', icon: '💰', adminOnly: false },
-        { path: '/dashboard', label: 'Dashboard', icon: '📊', adminOnly: false },
-        { path: '/products', label: 'Products & Prices', icon: '📦', adminOnly: false },
+        { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
+        { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
+        { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: false },
+        { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: false },
+        { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
       ];
 
   const displayName = user?.name || user?.employeeId || 'User';
@@ -36,9 +38,29 @@ export default function Sidebar() {
       <header className="md:hidden fixed top-0 left-0 right-0 bg-slate-900 text-white z-40 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),48px)] flex items-center justify-between border-b border-slate-800 shadow-md">
         <div className="flex items-center gap-2">
           <span className="text-xl">🛒</span>
-          <span className="font-bold text-base tracking-tight text-white">Smart Store</span>
+          <span className="font-bold text-base tracking-tight text-white">{t('appName')}</span>
         </div>
         <div className="flex items-center gap-2">
+          <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700" role="group" aria-label="Language Switch">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-colors ${
+                lang === 'en' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ta')}
+              className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-colors ${
+                lang === 'ta' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              தமிழ்
+            </button>
+          </div>
           <span
             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
               isAdmin
@@ -130,7 +152,7 @@ export default function Sidebar() {
           }
         >
           <span className="text-xl leading-none mb-1">📸</span>
-          Scan
+          {t('scan')}
         </NavLink>
 
         <NavLink
@@ -142,7 +164,7 @@ export default function Sidebar() {
           }
         >
           <span className="text-xl leading-none mb-1">🧾</span>
-          Billing
+          {t('billing')}
         </NavLink>
 
         <NavLink
@@ -154,7 +176,7 @@ export default function Sidebar() {
           }
         >
           <span className="text-xl leading-none mb-1">📦</span>
-          Products
+          {t('products')}
         </NavLink>
 
         {isAdmin ? (
@@ -167,7 +189,7 @@ export default function Sidebar() {
             }
           >
             <span className="text-xl leading-none mb-1">⚙️</span>
-            Admin
+            {t('admin')}
           </NavLink>
         ) : (
           <button
@@ -175,7 +197,7 @@ export default function Sidebar() {
             className="flex flex-col items-center justify-center text-[11px] font-medium text-slate-400 hover:text-slate-200 py-1"
           >
             <span className="text-xl leading-none mb-1">☰</span>
-            Menu
+            {t('menu')}
           </button>
         )}
       </nav>
@@ -183,8 +205,28 @@ export default function Sidebar() {
       {/* Desktop Persistent Sidebar */}
       <aside className="hidden md:flex fixed left-0 top-0 h-full w-64 bg-gray-900 text-white flex-col z-50">
         <div className="p-6 border-b border-gray-800">
-          <h1 className="text-xl font-bold tracking-tight">Smart Store</h1>
-          <p className="text-gray-400 text-xs mt-0.5">Management System</p>
+          <h1 className="text-xl font-bold tracking-tight">{t('appName')}</h1>
+          <p className="text-gray-400 text-xs mt-0.5">{t('managementSystem')}</p>
+          <div className="mt-3 flex items-center bg-gray-800 rounded-lg p-1 border border-gray-700">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${
+                lang === 'en' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ta')}
+              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${
+                lang === 'ta' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              தமிழ்
+            </button>
+          </div>
           <div className="mt-4 pt-3 border-t border-gray-800/80">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-white truncate">{displayName}</span>
@@ -230,7 +272,7 @@ export default function Sidebar() {
             className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-red-950/40 hover:text-red-400 rounded-lg transition-colors border border-transparent hover:border-red-900/40"
           >
             <span>🚪</span>
-            Logout
+            {t('logout')}
           </button>
         </div>
       </aside>

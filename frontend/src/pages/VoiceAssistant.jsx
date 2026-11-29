@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 
 const LANGUAGES = [
@@ -36,7 +37,7 @@ export default function VoiceAssistant() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [language, setLanguage] = useState('en-IN');
+  const { speechLang: language, setSpeechLang: setLanguage } = useLanguage();
   const [noiseReduction, setNoiseReduction] = useState(false);
   const [cleanedAudioUrl, setCleanedAudioUrl] = useState(null);
   const [recording, setRecording] = useState(false);
@@ -292,13 +293,31 @@ export default function VoiceAssistant() {
             <h2 className="text-lg font-semibold text-gray-700 mb-4">Voice Input</h2>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Language</label>
-                <select value={language} onChange={(e) => setLanguage(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
-                  {LANGUAGES.map(l => (
-                    <option key={l.code} value={l.code}>{l.label}</option>
-                  ))}
-                </select>
+                <label className="block text-sm text-gray-600 mb-1.5">Language / மொழி</label>
+                <div className="inline-flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200" role="group" aria-label="Voice Language">
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('en-IN')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      language === 'en-IN'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    English (en-IN)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage('ta-IN')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      language === 'ta-IN'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    தமிழ் (ta-IN)
+                  </button>
+                </div>
               </div>
             </div>
             <div className="text-center">

@@ -125,4 +125,40 @@ class ProductServiceTest {
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getName()).isEqualTo("Eggs");
     }
+
+    @Test
+    void searchProducts_FuzzyPhoneticMatch_FindsMisspelledSpeech() {
+        Product bru = Product.builder()
+                .id(10L)
+                .name("Bru")
+                .nameTa("ப்ரூ காபி")
+                .sellingPrice(new BigDecimal("5.00"))
+                .stockQuantity(new BigDecimal("10"))
+                .unit(Unit.PIECE)
+                .active(true)
+                .build();
+        Product elakai = Product.builder()
+                .id(11L)
+                .name("Elakai")
+                .nameTa("ஏலக்காய்")
+                .sellingPrice(new BigDecimal("10.00"))
+                .stockQuantity(new BigDecimal("10"))
+                .unit(Unit.PACK)
+                .active(true)
+                .build();
+
+        PageRequest pageable = PageRequest.of(0, 10);
+        when(productRepository.search(eq("brew"), eq(pageable))).thenReturn(Page.empty(pageable));
+        when(productRepository.search(eq("elachi"), eq(pageable))).thenReturn(Page.empty(pageable));
+        when(productRepository.findByActiveTrue(PageRequest.of(0, 200)))
+                .thenReturn(new PageImpl<>(List.of(bru, elakai)));
+
+        Page<ProductResponse> brewResult = productService.searchProducts("brew", pageable);
+        assertThat(brewResult.getContent()).isNotEmpty();
+        assertThat(brewResult.getContent().get(0).getName()).isEqualTo("Bru");
+
+        Page<ProductResponse> elachiResult = productService.searchProducts("elachi", pageable);
+        assertThat(elachiResult.getContent()).isNotEmpty();
+        assertThat(elachiResult.getContent().get(0).getName()).isEqualTo("Elakai");
+    }
 }

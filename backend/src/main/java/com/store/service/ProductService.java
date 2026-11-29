@@ -15,14 +15,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -259,12 +263,25 @@ public class ProductService {
         }
 
         Page<Product> page = productRepository.search(query, pageable);
-        List<ProductResponse> list = toResponseBatch(page.getContent());
+        List<ProductResponse> list;
+        long totalElements;
+
+        if (!page.getContent().isEmpty() || normalized.isEmpty()) {
+            list = toResponseBatch(page.getContent());
+            totalElements = page.getTotalElements();
+        } else {
+            List<Product> fuzzyMatches = fuzzySearchActiveProducts(normalized);
+            totalElements = fuzzyMatches.size();
+            int start = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), totalElements);
+            int end = (int) Math.min((long) start + pageable.getPageSize(), totalElements);
+            List<Product> pageSlice = fuzzyMatches.subList(start, end);
+            list = toResponseBatch(pageSlice);
+        }
 
         if (cacheService != null && cacheService.isEnabled()) {
-            cacheService.put(cacheKey, new CachedProductPage(list, page.getTotalElements()), searchTtlSeconds);
+            cacheService.put(cacheKey, new CachedProductPage(list, totalElements), searchTtlSeconds);
         }
-        return new PageImpl<ProductResponse>(list, pageable, page.getTotalElements());
+        return new PageImpl<ProductResponse>(list, pageable, totalElements);
     }
 
     @Transactional(readOnly = true)
@@ -384,5 +401,160 @@ public class ProductService {
             return productTranslationService.translateToTamil(englishName);
         }
         return null;
+    }
+
+    private List<Product> fuzzySearchActiveProducts(String normalizedQuery) {
+        Page<Product> activePage = productRepository.findByActiveTrue(PageRequest.of(0, 200));
+        List<Product> allActive = activePage != null ? activePage.getContent() : new ArrayList<Product>();
+        List<ScoredProduct> scored = new ArrayList<ScoredProduct>();
+
+        for (Product product : allActive) {
+            double best = computeProductSimilarity(normalizedQuery, product);
+            if (best >= 0.45) {
+                scored.add(new ScoredProduct(product, best));
+            }
+        }
+
+        Collections.sort(scored, new ScoredProductComparator());
+
+        List<Product> result = new ArrayList<Product>(scored.size());
+        for (ScoredProduct sp : scored) {
+            result.add(sp.product);
+        }
+        return result;
+    }
+
+    private double computeProductSimilarity(String query, Product product) {
+        double best = 0.0;
+        if (product.getName() != null) {
+            best = Math.max(best, compareWithTokens(query, product.getName()));
+        }
+        if (product.getNameTa() != null) {
+            best = Math.max(best, compareWithTokens(query, product.getNameTa()));
+        }
+        if (product.getBrand() != null) {
+            best = Math.max(best, pairSimilarity(query, product.getBrand()));
+        }
+        return best;
+    }
+
+    private double compareWithTokens(String query, String candidate) {
+        double best = pairSimilarity(query, candidate);
+        String[] tokens = candidate.trim().toLowerCase(Locale.ROOT).split("[\\s\\-_]+");
+        for (String token : tokens) {
+            if (!token.isEmpty()) {
+                best = Math.max(best, pairSimilarity(query, token));
+            }
+        }
+        return best;
+    }
+
+    private double pairSimilarity(String aRaw, String bRaw) {
+        String a = aRaw.trim().toLowerCase(Locale.ROOT);
+        String b = bRaw.trim().toLowerCase(Locale.ROOT);
+        if (a.isEmpty() || b.isEmpty()) {
+            return 0.0;
+        }
+        if (b.contains(a) || a.contains(b)) {
+            return 0.92;
+        }
+
+        double rawSim = editSimilarity(a, b);
+        String skA = phoneticSkeleton(a);
+        String skB = phoneticSkeleton(b);
+        double skSim = editSimilarity(skA, skB);
+        if (!skA.isEmpty() && !skB.isEmpty() && (skB.contains(skA) || skA.contains(skB))) {
+            skSim = Math.max(skSim, 0.88);
+        }
+        return Math.max(rawSim, skSim);
+    }
+
+    private String phoneticSkeleton(String input) {
+        String s = input.toLowerCase(Locale.ROOT).trim();
+        // Normalize common English & Tanglish speech-to-text spelling variations
+        s = s.replace("ew", "u")
+                .replace("oo", "u")
+                .replace("ou", "u")
+                .replace("ee", "i")
+                .replace("ea", "i")
+                .replace("ai", "a")
+                .replace("aa", "a")
+                .replace("ph", "f")
+                .replace("ck", "k")
+                .replace("c", "k")
+                .replace("q", "k")
+                .replace("z", "s")
+                .replace("sh", "s")
+                .replace("th", "t")
+                .replace("dh", "d")
+                .replace("bh", "b")
+                .replace("gh", "g")
+                .replace("zh", "l")
+                .replace("w", "v");
+
+        // Collapse consecutive duplicate characters & strip spaces/punctuation
+        StringBuilder sb = new StringBuilder();
+        char prev = '\0';
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (Character.isLetterOrDigit(ch)) {
+                if (ch != prev) {
+                    sb.append(ch);
+                    prev = ch;
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private double editSimilarity(String a, String b) {
+        int maxLen = Math.max(a.length(), b.length());
+        if (maxLen == 0) {
+            return 1.0;
+        }
+        int dist = levenshteinDistance(a, b);
+        return 1.0 - ((double) dist / maxLen);
+    }
+
+    private int levenshteinDistance(String a, String b) {
+        int n = a.length();
+        int m = b.length();
+        int[] prev = new int[m + 1];
+        int[] curr = new int[m + 1];
+        for (int j = 0; j <= m; j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= n; i++) {
+            curr[0] = i;
+            char ca = a.charAt(i - 1);
+            for (int j = 1; j <= m; j++) {
+                int cost = (ca == b.charAt(j - 1)) ? 0 : 1;
+                int del = prev[j] + 1;
+                int ins = curr[j - 1] + 1;
+                int sub = prev[j - 1] + cost;
+                curr[j] = Math.min(del, Math.min(ins, sub));
+            }
+            int[] tmp = prev;
+            prev = curr;
+            curr = tmp;
+        }
+        return prev[m];
+    }
+
+    private static class ScoredProduct {
+        private final Product product;
+        private final double score;
+
+        private ScoredProduct(Product product, double score) {
+            this.product = product;
+            this.score = score;
+        }
+    }
+
+    private static class ScoredProductComparator implements Comparator<ScoredProduct> {
+        @Override
+        public int compare(ScoredProduct a, ScoredProduct b) {
+            return Double.compare(b.score, a.score);
+        }
     }
 }

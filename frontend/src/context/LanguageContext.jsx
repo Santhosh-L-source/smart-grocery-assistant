@@ -88,9 +88,36 @@ export function LanguageProvider({ children }) {
   const t = (key) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key;
   const tr = (en, ta) => (lang === 'ta' ? ta : en);
 
+  const productName = (product) => {
+    if (!product) return '';
+    if (lang === 'ta' && product.nameTa && product.nameTa.trim()) {
+      return product.nameTa.trim();
+    }
+    return product.name || product.nameTa || '';
+  };
+
+  const productSecondaryName = (product) => {
+    if (!product) return null;
+    const en = product.name?.trim();
+    const ta = product.nameTa?.trim();
+    if (!en || !ta || en === ta) return null;
+    return lang === 'ta' ? en : ta;
+  };
+
   return (
     <LanguageContext.Provider
-      value={{ lang, setLang, toggleLang, speechLang, setSpeechLang, isTamil, t, tr }}
+      value={{
+        lang,
+        setLang,
+        toggleLang,
+        speechLang,
+        setSpeechLang,
+        isTamil,
+        t,
+        tr,
+        productName,
+        productSecondaryName,
+      }}
     >
       {children}
     </LanguageContext.Provider>

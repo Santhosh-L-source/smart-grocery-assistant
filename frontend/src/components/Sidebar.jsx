@@ -11,23 +11,23 @@ export default function Sidebar() {
 
   const navItems = isAdmin
     ? [
-        { path: '/admin', label: t('adminPanel'), icon: '⚙️', adminOnly: true },
-        { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: true },
-        { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
-        { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
-        { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
-        { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: true },
-        { path: '/price-history', label: t('priceHistory'), icon: '📈', adminOnly: true },
-        { path: '/inventory', label: t('inventory'), icon: '🏪', adminOnly: true },
-        { path: '/voice', label: t('voiceAssistant'), icon: '🎤', adminOnly: true },
-      ]
+      { path: '/admin', label: t('adminPanel'), icon: '⚙️', adminOnly: true },
+      { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: true },
+      { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
+      { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
+      { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
+      { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: true },
+      { path: '/price-history', label: t('priceHistory'), icon: '📈', adminOnly: true },
+      { path: '/inventory', label: t('inventory'), icon: '🏪', adminOnly: true },
+      { path: '/voice', label: t('voiceAssistant'), icon: '🎤', adminOnly: true },
+    ]
     : [
-        { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
-        { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
-        { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: false },
-        { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: false },
-        { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
-      ];
+      { path: '/scan', label: t('scanAndBill'), icon: '📸', adminOnly: false },
+      { path: '/billing', label: t('billing'), icon: '🧾', adminOnly: false },
+      { path: '/sales', label: t('salesHistory'), icon: '💰', adminOnly: false },
+      { path: '/dashboard', label: t('dashboard'), icon: '📊', adminOnly: false },
+      { path: '/products', label: t('productsAndPrices'), icon: '📦', adminOnly: false },
+    ];
 
   const displayName = user?.name || user?.employeeId || 'User';
   const displayRole = user?.role || 'STAFF';
@@ -114,10 +114,9 @@ export default function Sidebar() {
                   end={item.path === '/'}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                      isActive
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    `flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${isActive
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                     }`
                   }
                 >
@@ -213,18 +212,16 @@ export default function Sidebar() {
             <button
               type="button"
               onClick={() => setLang('en')}
-              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${
-                lang === 'en' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
-              }`}
+              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${lang === 'en' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
+                }`}
             >
               English
             </button>
             <button
               type="button"
               onClick={() => setLang('ta')}
-              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${
-                lang === 'ta' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
-              }`}
+              className={`flex-1 py-1 text-xs font-semibold rounded-md transition-colors ${lang === 'ta' ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:text-white'
+                }`}
             >
               தமிழ்
             </button>
@@ -233,11 +230,10 @@ export default function Sidebar() {
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-white truncate">{displayName}</span>
               <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  isAdmin
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                    : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                }`}
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${isAdmin
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                  }`}
               >
                 {displayRole}
               </span>
@@ -255,10 +251,9 @@ export default function Sidebar() {
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                `flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors ${isActive
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                 }`
               }
             >

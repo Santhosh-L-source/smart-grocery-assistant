@@ -21,7 +21,7 @@ function ProductThumb({ product, size = 'w-12 h-12' }) {
 export default function Products() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { tr } = useLanguage();
+  const { tr, productName, productSecondaryName } = useLanguage();
   const isAdmin = user?.role === 'ADMIN';
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
@@ -121,7 +121,10 @@ export default function Products() {
                   <div className="flex items-center gap-3 min-w-0">
                     <ProductThumb product={p} size="w-12 h-12" />
                     <div className="min-w-0">
-                      <div className="font-semibold text-slate-900 text-sm truncate">{p.name}</div>
+                      <div className="font-semibold text-slate-900 text-sm truncate">{productName(p)}</div>
+                      {productSecondaryName(p) && (
+                        <div className="text-[11px] text-slate-500 truncate">{productSecondaryName(p)}</div>
+                      )}
                       <div className="text-xs text-slate-500 font-medium">{p.unit}</div>
                       <div className="text-sm font-bold text-emerald-700">&#8377;{Number(p.sellingPrice).toFixed(2)}</div>
                     </div>
@@ -161,7 +164,12 @@ export default function Products() {
                       <td className="px-4 py-3 font-medium text-gray-800">
                         <div className="flex items-center gap-3">
                           <ProductThumb product={p} size="w-9 h-9" />
-                          <span>{p.name}</span>
+                          <div>
+                            <div>{productName(p)}</div>
+                            {productSecondaryName(p) && (
+                              <div className="text-xs text-gray-400 font-normal">{productSecondaryName(p)}</div>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right font-medium">&#8377;{Number(p.sellingPrice).toFixed(2)}</td>

@@ -28,17 +28,14 @@ public class Product {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "name_ta")
+    private String nameTa;
+
     private String brand;
 
     private String category;
 
     private String description;
-
-    @Column(unique = true)
-    private String barcode;
-
-    @Column(name = "qr_code", unique = true)
-    private String qrCode;
 
     @NotNull
     @Column(name = "selling_price", nullable = false, precision = 10, scale = 2)

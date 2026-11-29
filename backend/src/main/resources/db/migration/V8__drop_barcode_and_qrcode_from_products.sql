@@ -1,0 +1,3 @@
+ALTER TABLE products
+    DROP COLUMN IF EXISTS barcode,
+    DROP COLUMN IF EXISTS qr_code;

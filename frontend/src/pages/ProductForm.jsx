@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import AuthImage, { clearAuthImageCache } from '../components/AuthImage';
 import { compressImage } from '../utils/imageHelper';
@@ -15,14 +15,16 @@ const UNITS = ['PIECE', 'KG', 'GRAM', 'LITER', 'ML', 'PACK', 'DOZEN'];
 
 const emptyForm = {
   name: '',
+  nameTa: '',
   sellingPrice: '',
-  unit: 'PIECE',
+  unit: '',
   imageUrl: '',
 };
 
 export default function ProductForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEdit = Boolean(id);
 
   const [form, setForm] = useState(emptyForm);
@@ -42,6 +44,19 @@ export default function ProductForm() {
   const fileInputRef = useRef(null);
   const extraFileInputRef = useRef(null);
 
+  // Check if product was passed from Voice modal
+  useEffect(() => {
+    if (location.state?.voiceProduct) {
+      const vp = location.state.voiceProduct;
+      setForm((prev) => ({
+        ...prev,
+        name: vp.name || prev.name,
+        sellingPrice: vp.sellingPrice != null ? vp.sellingPrice.toString() : prev.sellingPrice,
+        unit: vp.unit || prev.unit,
+      }));
+    }
+  }, [location.state]);
+
   useEffect(() => {
     if (!isEdit) return;
     const fetchProduct = async () => {
@@ -50,6 +65,7 @@ export default function ProductForm() {
         const p = res.data.data;
         setForm({
           name: p.name || '',
+          nameTa: p.nameTa || '',
           sellingPrice: p.sellingPrice?.toString() || '',
           unit: p.unit || 'PIECE',
           imageUrl: p.imageUrl || '',
@@ -59,7 +75,7 @@ export default function ProductForm() {
         try {
           const imgRes = await api.get(`/products/${id}/images`);
           setReferenceImages(imgRes.data.data || []);
-        } catch {}
+        } catch { }
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load product');
       } finally {
@@ -237,6 +253,7 @@ export default function ProductForm() {
 
     const payload = {
       name: form.name.trim(),
+      nameTa: form.nameTa.trim() || null,
       brand: null,
       category: null,
       description: null,
@@ -299,7 +316,7 @@ export default function ProductForm() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Product Name <span className="text-red-500">*</span>
+              Product Name (English) <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
@@ -307,11 +324,24 @@ export default function ProductForm() {
               value={form.name}
               onChange={handleChange}
               placeholder="e.g. Milk Bread"
-              className={`w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 ${
-                fieldErrors.name ? 'border-red-500' : 'border-gray-300'
-              }`}
+              className={`w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 ${fieldErrors.name ? 'border-red-500' : 'border-gray-300'
+                }`}
             />
             {fieldErrors.name && <p className="text-red-500 text-xs mt-1">{fieldErrors.name}</p>}
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Tamil Name / தமிழ் பெயர் <span className="text-xs font-normal text-gray-400">(optional — auto-translated if blank)</span>
+            </label>
+            <input
+              type="text"
+              name="nameTa"
+              value={form.nameTa}
+              onChange={handleChange}
+              placeholder="எ.கா. பால் ரொட்டி (leave blank to auto-translate)"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+            />
           </div>
 
           <div>
@@ -326,9 +356,8 @@ export default function ProductForm() {
               step="0.01"
               min="0.01"
               placeholder="0.00"
-              className={`w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 ${
-                fieldErrors.sellingPrice ? 'border-red-500' : 'border-gray-300'
-              }`}
+              className={`w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 ${fieldErrors.sellingPrice ? 'border-red-500' : 'border-gray-300'
+                }`}
             />
             {fieldErrors.sellingPrice && <p className="text-red-500 text-xs mt-1">{fieldErrors.sellingPrice}</p>}
           </div>
@@ -361,11 +390,10 @@ export default function ProductForm() {
                 </p>
               </div>
               <span
-                className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
-                  referenceImages.length >= 3
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}
+                className={`text-xs font-bold px-2.5 py-1 rounded-full border ${referenceImages.length >= 3
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
               >
                 {referenceImages.length >= 3
                   ? 'Ready for photo scanning'

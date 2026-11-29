@@ -78,18 +78,6 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.success(products));
     }
 
-    @GetMapping("/barcode/{barcode}")
-    public ResponseEntity<ApiResponse<ProductResponse>> getByBarcode(@PathVariable String barcode) {
-        ProductResponse product = productService.getByBarcode(barcode);
-        return ResponseEntity.ok(ApiResponse.success(product));
-    }
-
-    @GetMapping("/qr/{qrCode}")
-    public ResponseEntity<ApiResponse<ProductResponse>> getByQrCode(@PathVariable String qrCode) {
-        ProductResponse product = productService.getByQrCode(qrCode);
-        return ResponseEntity.ok(ApiResponse.success(product));
-    }
-
     @GetMapping("/categories")
     public ResponseEntity<ApiResponse<java.util.List<String>>> getAllCategories() {
         java.util.List<String> categories = productService.getAllCategories();

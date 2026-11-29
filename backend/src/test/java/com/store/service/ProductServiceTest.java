@@ -48,7 +48,6 @@ class ProductServiceTest {
                 .sellingPrice(new BigDecimal("6.00"))
                 .stockQuantity(new BigDecimal("100"))
                 .unit(Unit.PIECE)
-                .barcode("123456789")
                 .build();
 
         savedProduct = Product.builder()
@@ -59,14 +58,12 @@ class ProductServiceTest {
                 .sellingPrice(new BigDecimal("6.00"))
                 .stockQuantity(new BigDecimal("100"))
                 .unit(Unit.PIECE)
-                .barcode("123456789")
                 .active(true)
                 .build();
     }
 
     @Test
     void createProduct_Success() {
-        when(productRepository.existsByBarcodeAndActiveTrue("123456789")).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenReturn(savedProduct);
 
         ProductResponse response = productService.createProduct(validRequest);
@@ -78,15 +75,6 @@ class ProductServiceTest {
     }
 
     @Test
-    void createProduct_DuplicateBarcode_ThrowsException() {
-        when(productRepository.existsByBarcodeAndActiveTrue("123456789")).thenReturn(true);
-
-        assertThatThrownBy(() -> productService.createProduct(validRequest))
-                .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("123456789");
-    }
-
-    @Test
     void updateProduct_Success() {
         ProductRequest updateRequest = ProductRequest.builder()
                 .name("Eggs Premium")
@@ -95,11 +83,9 @@ class ProductServiceTest {
                 .sellingPrice(new BigDecimal("7.00"))
                 .stockQuantity(new BigDecimal("100"))
                 .unit(Unit.PIECE)
-                .barcode("123456789")
                 .build();
 
         when(productRepository.findByIdAndActiveTrue(1L)).thenReturn(Optional.of(savedProduct));
-        when(productRepository.existsByBarcodeAndIdNotAndActiveTrue("123456789", 1L)).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenReturn(savedProduct);
 
         ProductResponse response = productService.updateProduct(1L, updateRequest);

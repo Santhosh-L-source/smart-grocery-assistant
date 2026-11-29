@@ -16,8 +16,6 @@ public class VoiceProductParseResponse {
     private String brand;
     private String category;
     private String description;
-    private String barcode;
-    private String qrCode;
     private BigDecimal sellingPrice;
     private BigDecimal stockQuantity;
     private String unit;

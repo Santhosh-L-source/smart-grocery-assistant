@@ -336,6 +336,7 @@ public class RecognitionModuleService {
             candidates.add(RecognitionMatchProductDto.builder()
                     .id(product.getId())
                     .name(product.getName())
+                    .nameTa(product.getNameTa())
                     .brand(product.getBrand())
                     .price(product.getSellingPrice())
                     .stock(product.getStockQuantity())
@@ -358,7 +359,7 @@ public class RecognitionModuleService {
                         && first.getBrand().equalsIgnoreCase(other.getBrand());
                 boolean differentPrice = first.getPrice() != null && other.getPrice() != null
                         && first.getPrice().compareTo(other.getPrice()) != 0;
-                if (scoreDiff < 0.05 && sameBrand && differentPrice) {
+                if (first.getScore() >= lowThreshold && scoreDiff < 0.05 && sameBrand && differentPrice) {
                     variantConflict = true;
                     break;
                 }

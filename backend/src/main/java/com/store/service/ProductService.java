@@ -34,6 +34,7 @@ public class ProductService {
     private final ProductImageRepository productImageRepository;
     private final StoreCacheService cacheService;
     private final CacheInvalidationService cacheInvalidationService;
+    private final ProductTranslationService productTranslationService;
 
     @Value("${store.cache.ttl.products-seconds:300}")
     private long productsTtlSeconds = 300L;
@@ -45,11 +46,20 @@ public class ProductService {
     private long categoriesTtlSeconds = 1800L;
 
     public ProductService(ProductRepository productRepository) {
-        this(productRepository, null, null, null, null);
+        this(productRepository, null, null, null, null, null);
     }
 
     public ProductService(ProductRepository productRepository, ProductRecognitionService recognitionService) {
-        this(productRepository, recognitionService, null, null, null);
+        this(productRepository, recognitionService, null, null, null, null);
+    }
+
+    public ProductService(
+            ProductRepository productRepository,
+            ProductRecognitionService recognitionService,
+            ProductImageRepository productImageRepository,
+            StoreCacheService cacheService,
+            CacheInvalidationService cacheInvalidationService) {
+        this(productRepository, recognitionService, productImageRepository, cacheService, cacheInvalidationService, null);
     }
 
     @Autowired
@@ -58,12 +68,14 @@ public class ProductService {
             ProductRecognitionService recognitionService,
             ProductImageRepository productImageRepository,
             StoreCacheService cacheService,
-            CacheInvalidationService cacheInvalidationService) {
+            CacheInvalidationService cacheInvalidationService,
+            ProductTranslationService productTranslationService) {
         this.productRepository = productRepository;
         this.recognitionService = recognitionService;
         this.productImageRepository = productImageRepository;
         this.cacheService = cacheService;
         this.cacheInvalidationService = cacheInvalidationService;
+        this.productTranslationService = productTranslationService;
     }
 
     public static class CachedProductPage {
@@ -97,15 +109,14 @@ public class ProductService {
 
     @Transactional
     public ProductResponse createProduct(ProductRequest request) {
-        validateUniqueness(request, null);
+        String resolvedNameTa = resolveTamilName(request.getName(), request.getNameTa());
 
         Product product = Product.builder()
                 .name(request.getName())
+                .nameTa(resolvedNameTa)
                 .brand(request.getBrand())
                 .category(request.getCategory())
                 .description(request.getDescription())
-                .barcode(request.getBarcode())
-                .qrCode(request.getQrCode())
                 .sellingPrice(request.getSellingPrice())
                 .stockQuantity(request.getStockQuantity() != null ? request.getStockQuantity() : BigDecimal.ZERO)
                 .unit(request.getUnit())
@@ -137,14 +148,11 @@ public class ProductService {
         }
         Product product = opt.get();
 
-        validateUniqueness(request, id);
-
         product.setName(request.getName());
+        product.setNameTa(resolveTamilName(request.getName(), request.getNameTa()));
         product.setBrand(request.getBrand());
         product.setCategory(request.getCategory());
         product.setDescription(request.getDescription());
-        product.setBarcode(request.getBarcode());
-        product.setQrCode(request.getQrCode());
         product.setSellingPrice(request.getSellingPrice());
         if (request.getStockQuantity() != null) {
             product.setStockQuantity(request.getStockQuantity());
@@ -276,50 +284,11 @@ public class ProductService {
         return categories;
     }
 
-    @Transactional(readOnly = true)
-    public ProductResponse getByBarcode(String barcode) {
-        Optional<Product> opt = productRepository.findByBarcodeAndActiveTrue(barcode);
-        if (!opt.isPresent()) {
-            throw new ResourceNotFoundException("Product", "barcode", barcode);
-        }
-        return toResponse(opt.get());
-    }
-
-    @Transactional(readOnly = true)
-    public ProductResponse getByQrCode(String qrCode) {
-        Optional<Product> opt = productRepository.findByQrCodeAndActiveTrue(qrCode);
-        if (!opt.isPresent()) {
-            throw new ResourceNotFoundException("Product", "qrCode", qrCode);
-        }
-        return toResponse(opt.get());
-    }
-
     private String normalizeSearchQuery(String query) {
         if (query == null) {
             return "";
         }
         return query.trim().toLowerCase().replaceAll("\\s+", " ");
-    }
-
-    private void validateUniqueness(ProductRequest request, Long excludeId) {
-        if (request.getBarcode() != null && !request.getBarcode().trim().isEmpty()) {
-            boolean exists = excludeId == null
-                    ? productRepository.existsByBarcodeAndActiveTrue(request.getBarcode().trim())
-                    : productRepository.existsByBarcodeAndIdNotAndActiveTrue(request.getBarcode().trim(), excludeId);
-            if (exists) {
-                throw new DuplicateResourceException(
-                        "A product with barcode '" + request.getBarcode() + "' already exists");
-            }
-        }
-        if (request.getQrCode() != null && !request.getQrCode().trim().isEmpty()) {
-            boolean exists = excludeId == null
-                    ? productRepository.existsByQrCodeAndActiveTrue(request.getQrCode().trim())
-                    : productRepository.existsByQrCodeAndIdNotAndActiveTrue(request.getQrCode().trim(), excludeId);
-            if (exists) {
-                throw new DuplicateResourceException(
-                        "A product with QR code '" + request.getQrCode() + "' already exists");
-            }
-        }
     }
 
     private List<ProductResponse> toResponseBatch(List<Product> products) {
@@ -355,11 +324,10 @@ public class ProductService {
             responses.add(ProductResponse.builder()
                     .id(product.getId())
                     .name(product.getName())
+                    .nameTa(product.getNameTa())
                     .brand(product.getBrand())
                     .category(product.getCategory())
                     .description(product.getDescription())
-                    .barcode(product.getBarcode())
-                    .qrCode(product.getQrCode())
                     .sellingPrice(product.getSellingPrice())
                     .stockQuantity(product.getStockQuantity())
                     .unit(product.getUnit())
@@ -392,11 +360,10 @@ public class ProductService {
         return ProductResponse.builder()
                 .id(product.getId())
                 .name(product.getName())
+                .nameTa(product.getNameTa())
                 .brand(product.getBrand())
                 .category(product.getCategory())
                 .description(product.getDescription())
-                .barcode(product.getBarcode())
-                .qrCode(product.getQrCode())
                 .sellingPrice(product.getSellingPrice())
                 .stockQuantity(product.getStockQuantity())
                 .unit(product.getUnit())
@@ -407,5 +374,15 @@ public class ProductService {
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
+    }
+
+    private String resolveTamilName(String englishName, String requestedNameTa) {
+        if (requestedNameTa != null && !requestedNameTa.isBlank()) {
+            return requestedNameTa.trim();
+        }
+        if (productTranslationService != null) {
+            return productTranslationService.translateToTamil(englishName);
+        }
+        return null;
     }
 }

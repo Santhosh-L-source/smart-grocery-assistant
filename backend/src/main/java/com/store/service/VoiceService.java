@@ -680,7 +680,6 @@ public class VoiceService {
                 .brand(brand)
                 .category(category)
                 .description(null)
-                .barcode(null)
                 .sellingPrice(sellingPrice)
                 .stockQuantity(BigDecimal.ZERO)
                 .unit(unit)

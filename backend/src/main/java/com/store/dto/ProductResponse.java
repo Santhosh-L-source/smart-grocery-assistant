@@ -17,11 +17,10 @@ public class ProductResponse {
 
     private Long id;
     private String name;
+    private String nameTa;
     private String brand;
     private String category;
     private String description;
-    private String barcode;
-    private String qrCode;
     private BigDecimal sellingPrice;
     private BigDecimal stockQuantity;
     private Unit unit;

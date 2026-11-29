@@ -222,8 +222,6 @@ export default function VoiceAssistant() {
         sellingPrice: Number(parseResult.newPrice),
         stockQuantity: 0,
         unit: parseResult.unit || 'PIECE',
-        barcode: null,
-        qrCode: null,
       };
       await api.post('/products', payload);
       setSuccess(`Product "${payload.name}" created and added to inventory!`);

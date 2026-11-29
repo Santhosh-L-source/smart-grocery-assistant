@@ -15,7 +15,7 @@ import {
 } from '../utils/clipModel';
 
 export default function ScanAndBill() {
-  const { tr } = useLanguage();
+  const { tr, productName, productSecondaryName } = useLanguage();
   // Camera & Live Quality Hints
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -306,6 +306,7 @@ export default function ScanAndBill() {
         {
           productId,
           name: product.name,
+          nameTa: product.nameTa,
           unit: product.unit,
           price,
           stock,
@@ -572,8 +573,13 @@ export default function ScanAndBill() {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="font-bold text-slate-900 text-base truncate">
-                          {matchResponse.matches[0].name}
+                          {productName(matchResponse.matches[0])}
                         </div>
+                        {productSecondaryName(matchResponse.matches[0]) && (
+                          <div className="text-xs text-slate-500 truncate">
+                            {productSecondaryName(matchResponse.matches[0])}
+                          </div>
+                        )}
                         <div className="text-sm font-extrabold text-emerald-700">
                           ₹{Number(matchResponse.matches[0].price).toFixed(2)}{' '}
                           <span className="text-xs font-normal text-slate-500">
@@ -638,7 +644,10 @@ export default function ScanAndBill() {
                               className="w-14 h-14 object-cover rounded-lg border border-slate-200 flex-shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-sm text-slate-900 truncate">{cand.name}</div>
+                              <div className="font-bold text-sm text-slate-900 truncate">{productName(cand)}</div>
+                              {productSecondaryName(cand) && (
+                                <div className="text-[11px] text-slate-500 truncate">{productSecondaryName(cand)}</div>
+                              )}
                               <div className="text-[11px] text-slate-500">
                                 Stock: {Number(cand.stock)} &bull; {Math.round(cand.score * 100)}% match
                               </div>
@@ -677,7 +686,10 @@ export default function ScanAndBill() {
                               className="w-12 h-12 object-cover rounded-lg border border-slate-200 flex-shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-sm text-slate-900 truncate">{cand.name}</div>
+                              <div className="font-bold text-sm text-slate-900 truncate">{productName(cand)}</div>
+                              {productSecondaryName(cand) && (
+                                <div className="text-[11px] text-slate-500 truncate">{productSecondaryName(cand)}</div>
+                              )}
                               <div className="text-xs text-slate-500">
                                 ₹{Number(cand.price).toFixed(2)} / {cand.unit} &bull;{' '}
                                 {Math.round(cand.score * 100)}% {tr('match', 'பொருத்தம்')}
@@ -788,7 +800,10 @@ export default function ScanAndBill() {
                             className="w-10 h-10 object-cover rounded border border-slate-200 flex-shrink-0"
                           />
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 truncate">{p.name}</div>
+                            <div className="text-xs font-bold text-slate-900 truncate">{productName(p)}</div>
+                            {productSecondaryName(p) && (
+                              <div className="text-[10px] text-slate-500 truncate">{productSecondaryName(p)}</div>
+                            )}
                             <div className="text-[11px] text-slate-500">
                               ₹{Number(p.sellingPrice).toFixed(2)} / {p.unit}
                             </div>
@@ -848,7 +863,10 @@ export default function ScanAndBill() {
                         className="w-10 h-10 object-cover rounded border border-slate-200 flex-shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 truncate">{item.name}</div>
+                        <div className="text-xs font-bold text-slate-900 truncate">{productName(item)}</div>
+                        {productSecondaryName(item) && (
+                          <div className="text-[10px] text-slate-500 truncate">{productSecondaryName(item)}</div>
+                        )}
                         <div className="text-[11px] text-slate-500">
                           ₹{item.price.toFixed(2)} &bull; Sub: ₹{(item.price * item.quantity).toFixed(2)}
                         </div>

@@ -139,8 +139,6 @@ public class PriceHistoryService {
                 .brand(product.getBrand())
                 .category(product.getCategory())
                 .description(product.getDescription())
-                .barcode(product.getBarcode())
-                .qrCode(product.getQrCode())
                 .sellingPrice(product.getSellingPrice())
                 .stockQuantity(product.getStockQuantity())
                 .unit(product.getUnit())

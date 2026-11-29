@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 public class RecognitionMatchProductDto {
     private Long id;
     private String name;
+    private String nameTa;
     private String brand;
     private BigDecimal price;
     private BigDecimal stock;
